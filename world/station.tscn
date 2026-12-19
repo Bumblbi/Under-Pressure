@@ -1,0 +1,28 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://world/station.gd" id="1_station"]
+
+[sub_resource type="Environment" id="Environment_hall"]
+background_mode = 1
+background_color = Color(0.54, 0.7, 0.75, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.78, 0.89, 0.96, 1)
+ambient_light_energy = 0.48
+tonemap_mode = 0
+tonemap_exposure = 0.94
+
+[node name="Station" type="Node3D"]
+script = ExtResource("1_station")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_hall")
+
+[node name="WindowLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-42, 62, 0)
+light_color = Color(1, 0.909, 0.775, 1)
+light_energy = 0.84
+shadow_enabled = true
+directional_shadow_max_distance = 32.0
+
+[node name="FloorAndFixtures" type="StaticBody3D" parent="."]
+collision_mask = 0

@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://player/technician.gd" id="1_motor"]
+[ext_resource type="Script" path="res://player/worker_model.gd" id="2_model"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_body"]
+resource_local_to_scene = true
+radius = 0.32
+height = 1.84
+
+[node name="Technician" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 7
+floor_snap_length = 0.12
+script = ExtResource("1_motor")
+
+[node name="Body" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.92, 0)
+shape = SubResource("Capsule_body")
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 1.62, 0)
+fov = 74.0
+near = 0.04
+
+[node name="Model" type="Node3D" parent="."]
+script = ExtResource("2_model")

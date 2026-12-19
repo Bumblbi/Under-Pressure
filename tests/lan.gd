@@ -1,0 +1,131 @@
+extends SceneTree
+## Run only via tools/test.ps1 or as paired Godot processes. No test RPCs.
+
+var game
+var deadline: int
+var high := false
+var moved := false
+var picked := false
+var dropped := false
+
+
+func _initialize() -> void:
+	deadline = Time.get_ticks_msec() + 18000
+	_run.call_deferred()
+
+
+func _process(_delta: float) -> bool:
+	if Time.get_ticks_msec() > deadline:
+		printerr("FAIL network timeout")
+		quit(1)
+	return false
+
+
+func _run() -> void:
+	game = load("res://game/station_test.tscn").instantiate()
+	root.add_child(game)
+	current_scene = game
+	while not game.active:
+		await physics_frame
+	if "--crowd" in OS.get_cmdline_user_args():
+		await _late_join()
+	elif game.session.mode == "host":
+		await _host()
+	else:
+		await _client()
+	print("LAN PASS ", game.session.mode)
+	quit()
+
+
+func _tap_use() -> void:
+	Input.action_press("use")
+	await physics_frame
+	await physics_frame
+	Input.action_release("use")
+
+
+func _approach() -> void:
+	var actor: Technician = game.workers[game.session.local_id]
+	actor.set_look(Vector2.ZERO)
+	Input.action_press("forward")
+	while actor.position.z > 0.62:
+		await physics_frame
+	Input.action_release("forward")
+	await create_timer(0.25).timeout
+	actor.set_look(Vector2(atan2(actor.position.x, actor.position.z + 2.0), -0.12))
+	await physics_frame
+	print("USE console at ", actor.position)
+	await _tap_use()
+
+
+func _client() -> void:
+	var id: int = game.session.local_id
+	var actor: Technician = game.workers[id]
+	actor.set_look(Vector2(0, -0.56))
+	await _tap_use()
+	while game.item.holder != id:
+		await physics_frame
+	actor.set_look(Vector2.ZERO)
+	while game.item.position.y < 1.1:
+		await physics_frame
+	print("CLIENT held=", id, " y=", game.item.position.y)
+	actor.set_look(Vector2(-1.25, 0))
+	await create_timer(0.6).timeout
+	await _tap_use()
+	while game.item.holder != 0:
+		await physics_frame
+	await _approach()
+	while not game.pump.running or game.pump.pressure < 0.5:
+		await physics_frame
+	print("CLIENT pump=ON pressure=", game.pump.pressure)
+	while game.pump.running or game.workers[1].position.z >= 1.0:
+		await physics_frame
+	print("CLIENT pump=OFF host moved")
+	game.active = false
+	game.multiplayer.multiplayer_peer.disconnect_peer(1)
+	await process_frame
+
+
+func _host() -> void:
+	while not (high and moved and dropped and game.pump.running and game.pump.pressure > 0.7):
+		await physics_frame
+		for id in game.workers:
+			if id == 1:
+				continue
+			picked = picked or game.item.holder == id
+			high = high or (game.item.holder == id and game.item.position.y > 1.1)
+			dropped = dropped or (picked and game.item.holder == 0)
+			moved = moved or game.workers[id].position.z < 1.0
+	print("HOST saw grab, lift, drop, travel and pump=ON")
+	await _approach()
+	while game.workers.size() > 1:
+		await physics_frame
+	print("HOST disconnect cleaned")
+
+
+func _late_join() -> void:
+	if game.session.mode == "host":
+		await _approach()
+		while not game.pump.running or game.pump.pressure < 1.0:
+			await physics_frame
+		print("READY FOR LATE JOIN")
+	while game.workers.size() != 4 or not game.pump.running or game.pump.pressure < 1.0:
+		await physics_frame
+	print("FOUR pump=ON pressure=", game.pump.pressure)
+	if game.slots[game.session.local_id] == 1:
+		game.workers[game.session.local_id].set_look(Vector2(0, -0.56))
+		await _tap_use()
+		while game.item.holder != game.session.local_id:
+			await physics_frame
+		await create_timer(0.65).timeout
+		game.active = false
+		game.multiplayer.multiplayer_peer.disconnect_peer(1)
+		await process_frame
+	else:
+		while game.item.holder == 0:
+			await physics_frame
+		while game.item.holder != 0 or game.workers.size() > 3:
+			await physics_frame
+		print("RELEASE on disconnect")
+		if game.session.mode == "host":
+			await create_timer(0.5).timeout

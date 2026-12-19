@@ -1,0 +1,264 @@
+class_name StationUI
+extends CanvasLayer
+
+signal start_requested(kind: String, address: String)
+signal leave_requested
+
+const AMBER := Color("ffbc39")
+const IVORY := Color("fff7e2")
+const MINT := Color("71eac7")
+const INK := Color("091e23")
+const MUTED := Color("b1cdc9")
+const MODES := {"solo": "ОДИН ИГРОК", "host": "ХОСТ", "join": "КЛИЕНТ"}
+
+var overlay := Control.new()
+var message := Label.new()
+var hud := Control.new()
+var _menu := VBoxContainer.new()
+var _join := VBoxContainer.new()
+var _pause := VBoxContainer.new()
+var _address := LineEdit.new()
+var _network := Label.new()
+var _pressure := Label.new()
+var _prompt := Label.new()
+var _playing := false
+var _pending := false
+var _bold := SystemFont.new()
+var _title := SystemFont.new()
+
+
+func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_bold.font_names = PackedStringArray(["Bahnschrift", "Arial", "DejaVu Sans"])
+	_bold.font_weight = 700
+	_title.font_names = PackedStringArray(["Impact", "Arial Black", "DejaVu Sans"])
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_make_menu()
+	_make_hud()
+	_menu.get_child(0).grab_focus()
+
+
+func _make_menu() -> void:
+	var shade := TextureRect.new()
+	var gradient := GradientTexture2D.new()
+	gradient.gradient = Gradient.new()
+	gradient.gradient.offsets = PackedFloat32Array([0.0, 0.26, 0.55, 1.0])
+	gradient.gradient.colors = PackedColorArray([
+		Color("06191efc"), Color("071c20ec"), Color("06141b46"), Color("07161b0a")
+	])
+	shade.texture = gradient
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	overlay.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var sheet := Control.new()
+	overlay.add_child(sheet)
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	sheet.offset_left = 70
+	sheet.offset_top = -306
+	sheet.offset_right = 470
+	sheet.offset_bottom = 306
+	var icon := TextureRect.new()
+	icon.texture = preload("res://ui/icon.svg")
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.size = Vector2(46, 46)
+	sheet.add_child(icon)
+	_caption(sheet, "ГОРВОДОКАНАЛ     /     СТАНЦИЯ  07", Vector2(58, 13), 16, MINT)
+	for line in 2:
+		var word := _caption(sheet, ["UNDER", "PRESSURE"][line], Vector2(-2, 54 + line * 84),
+			96, IVORY if line == 0 else AMBER)
+		word.add_theme_font_override("font", _title)
+		word.add_theme_constant_override("shadow_offset_y", 4)
+		word.add_theme_color_override("font_shadow_color", Color("03141688"))
+		word.scale.x = minf(1.0, 398.0 / word.get_minimum_size().x)
+
+	for box in [_menu, _join, _pause]:
+		sheet.add_child(box)
+		box.position = Vector2(0, 288)
+		box.size.x = 354
+		box.add_theme_constant_override("separation", 10)
+		box.visible = box == _menu
+
+	_button(_menu, "Одиночная игра", func(): start_requested.emit("solo", ""), true)
+	_button(_menu, "Создать сетевую игру", func(): start_requested.emit("host", ""))
+	_button(_menu, "Подключиться", _open_join)
+	_button(_menu, "Выйти из игры", func(): get_tree().quit())
+
+	_caption(_join, "ЛОКАЛЬНАЯ СЕТЬ    /    IP-АДРЕС ХОСТА", Vector2.ZERO, 15, MUTED)
+	_address.text = "127.0.0.1"
+	_address.custom_minimum_size = Vector2(0, 48)
+	_address.add_theme_font_size_override("font_size", 21)
+	_address.add_theme_stylebox_override("normal", _style(INK, MUTED))
+	_address.add_theme_stylebox_override("focus", _style(INK, MINT))
+	_address.text_submitted.connect(func(_value: String): _connect_to_host())
+	_join.add_child(_address)
+	_button(_join, "Подключиться", _connect_to_host, true)
+	_button(_join, "Назад", _back)
+
+	_button(_pause, "Продолжить", _resume, true)
+	_button(_pause, "В главное меню", func(): leave_requested.emit())
+	_caption(_pause, "Смена продолжается", Vector2.ZERO, 17, MUTED)
+
+	sheet.add_child(message)
+	message.position = Vector2(0, 536)
+	message.add_theme_color_override("font_color", AMBER)
+	message.add_theme_font_size_override("font_size", 18)
+	_caption(sheet, "ИСПЫТАТЕЛЬНЫЙ ЗАЛ     /     0.1.0", Vector2(0, 594), 14, MUTED)
+
+
+func _make_hud() -> void:
+	add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.hide()
+	_chip(_network, Control.PRESET_TOP_LEFT, Vector2(24, 40))
+	_chip(_pressure, Control.PRESET_TOP_RIGHT, Vector2(-24, 40))
+	_chip(_prompt, Control.PRESET_CENTER, Vector2(0, 56))
+	var help := Label.new()
+	help.text = "WASD   Ходьба      SHIFT   Бег      ПРОБЕЛ   Прыжок      CTRL   Присесть      E   Действие      ESC   Меню"
+	_chip(help, Control.PRESET_CENTER_BOTTOM, Vector2(0, -38))
+	help.add_theme_font_size_override("font_size", 15)
+	var dot := Panel.new()
+	hud.add_child(dot)
+	dot.set_anchors_preset(Control.PRESET_CENTER)
+	dot.offset_left = -5
+	dot.offset_top = -5
+	dot.offset_right = 5
+	dot.offset_bottom = 5
+	var circle := StyleBoxFlat.new()
+	circle.set_corner_radius_all(5)
+	circle.bg_color = IVORY
+	circle.set_border_width_all(2)
+	circle.border_color = INK
+	dot.add_theme_stylebox_override("panel", circle)
+
+
+func _chip(label: Label, anchor: Control.LayoutPreset, at: Vector2) -> void:
+	hud.add_child(label)
+	label.set_anchors_and_offsets_preset(anchor)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	if anchor == Control.PRESET_TOP_LEFT:
+		label.grow_horizontal = Control.GROW_DIRECTION_END
+	elif anchor == Control.PRESET_TOP_RIGHT:
+		label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	label.offset_left = at.x
+	label.offset_right = at.x
+	label.offset_top = at.y
+	label.offset_bottom = at.y
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", _bold)
+	label.add_theme_font_size_override("font_size", 17)
+	label.add_theme_color_override("font_color", IVORY)
+	var panel := _style(Color("071c21dd"), Color.TRANSPARENT)
+	panel.content_margin_top = 9
+	panel.content_margin_bottom = 8
+	label.add_theme_stylebox_override("normal", panel)
+
+
+func _caption(parent: Control, text: String, at: Vector2, height: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_override("font", _bold)
+	label.add_theme_font_size_override("font_size", height)
+	label.add_theme_color_override("font_color", color)
+	parent.add_child(label)
+	label.position = at
+	return label
+
+
+func _style(bg: Color, edge: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.set_corner_radius_all(5)
+	style.set_border_width_all(1)
+	style.border_color = edge
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	return style
+
+
+func _button(box: VBoxContainer, title: String, callback: Callable, primary := false) -> void:
+	var button := Button.new()
+	button.text = title
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size = Vector2(0, 49)
+	button.add_theme_font_override("font", _bold)
+	button.add_theme_font_size_override("font_size", 20)
+	button.add_theme_stylebox_override("normal", _style(AMBER if primary else Color("123039ef"),
+		AMBER if primary else Color("426066")))
+	button.add_theme_stylebox_override("hover", _style(Color("ffcf6a") if primary else Color("25515a"), AMBER))
+	button.add_theme_stylebox_override("pressed", _style(MINT, MINT))
+	button.add_theme_stylebox_override("focus", _style(Color.TRANSPARENT, IVORY))
+	for field in ["font_color", "font_hover_color", "font_focus_color"]:
+		button.add_theme_color_override(field, INK if primary else IVORY)
+	button.add_theme_color_override("font_pressed_color", INK)
+	button.pressed.connect(callback)
+	box.add_child(button)
+
+
+func _open_join() -> void:
+	_menu.hide()
+	_join.show()
+	message.text = ""
+	_address.grab_focus()
+	_address.select_all()
+
+
+func _connect_to_host() -> void:
+	start_requested.emit("join", _address.text)
+
+
+func _back() -> void:
+	if _pending:
+		leave_requested.emit()
+		return
+	_join.hide()
+	_menu.show()
+	message.text = ""
+	_menu.get_child(2).grab_focus()
+
+
+func connecting() -> void:
+	_pending = true
+	_menu.hide()
+	_join.hide()
+	message.text = "Подключение…    ESC   Отмена"
+
+
+func enter_session() -> void:
+	_playing = true
+	_pending = false
+	message.text = ""
+	_menu.hide()
+	_join.hide()
+	_pause.show()
+	_resume()
+
+
+func _resume() -> void:
+	overlay.hide()
+	hud.show()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if not _playing:
+			_back()
+		elif overlay.visible:
+			_resume()
+		else:
+			hud.hide()
+			overlay.show()
+			_pause.get_child(0).grab_focus()
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func update_hud(mode: String, count: int, running: bool, pressure: float, prompt: String) -> void:
+	_network.text = "07    /    " + MODES[mode] + ("     %d / 4" % count if mode != "solo" else "")
+	_pressure.text = "НАСОС   %s      %.1f БАР" % ["ВКЛ" if running else "ВЫКЛ", pressure]
+	_pressure.add_theme_color_override("font_color", MINT if running else AMBER)
+	_prompt.visible = not prompt.is_empty()
+	_prompt.text = "E     " + prompt

@@ -1,0 +1,26 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://interaction/carry_body.gd" id="1_item"]
+[ext_resource type="Script" path="res://interaction/interaction_target.gd" id="2_target"]
+[ext_resource type="Script" path="res://presentation/case_view.gd" id="3_art"]
+
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(0.64, 0.48, 0.44)
+
+[node name="ToolCase" type="RigidBody3D"]
+collision_layer = 4
+collision_mask = 7
+mass = 2.0
+continuous_cd = true
+angular_damp = 3.0
+script = ExtResource("1_item")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape")
+
+[node name="Target" type="Node" parent="."]
+script = ExtResource("2_target")
+prompt = "Поднять ящик"
+
+[node name="View" type="Node3D" parent="."]
+script = ExtResource("3_art")

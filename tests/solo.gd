@@ -1,0 +1,156 @@
+extends SceneTree
+## Exercise the same InputMap, UI, movement and scene as a regular session.
+
+var failed := 0
+var checks := 0
+var game
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(condition: bool, description: String) -> void:
+	checks += 1
+	if not condition:
+		failed += 1
+		printerr("FAIL ", description)
+	else:
+		print("OK ", description)
+
+
+func _ticks(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _tap(action: StringName) -> void:
+	# Cooldown is wall-clock based, whereas --fixed-fps can run faster than realtime.
+	if action == "use":
+		while Time.get_ticks_msec() - game.session.commands[1].last_action < 160:
+			await process_frame
+	Input.action_press(action)
+	await _ticks(2)
+	Input.action_release(action)
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	Input.parse_input_event(event)
+	await process_frame
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	await process_frame
+	await process_frame
+
+
+func _run() -> void:
+	game = load("res://game/station_test.tscn").instantiate()
+	root.add_child(game)
+	current_scene = game
+	await _ticks(5)
+	var ui: StationUI = game.ui
+	for extent in [Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(1920, 1080)]:
+		root.size = extent
+		await process_frame
+		var focused := root.gui_get_focus_owner()
+		_check(focused is Button and ui.overlay.get_global_rect().encloses(focused.get_global_rect())
+			and ui.overlay.get_global_rect().encloses(ui.message.get_global_rect()), "menu %s" % extent)
+	_check(InputMap.action_get_events("sprint")[0].physical_keycode == KEY_SHIFT
+		and InputMap.action_get_events("crouch")[0].physical_keycode == KEY_CTRL, "physical bindings")
+	await _key(KEY_ENTER)
+	await _ticks(6)
+	_check(game.active and game.session.mode == "solo" and ui.hud.visible, "enter solo from menu")
+	if not game.active:
+		quit(1)
+		return
+	var actor: Technician = game.workers[1]
+	_check(actor.camera.current and actor.is_on_floor(), "active FPS camera and grounded")
+	if DisplayServer.get_name() == "headless":
+		actor.set_look(Vector2(-0.2, 20.0))
+		_check(is_equal_approx(actor.get_look().y, 1.52), "camera pitch clamp")
+	else:
+		var motion := InputEventMouseMotion.new()
+		motion.screen_relative = Vector2(26, -1000)
+		Input.parse_input_event(motion)
+		await _ticks(2)
+		_check(actor.get_look().x < 0 and is_equal_approx(actor.get_look().y, 1.52), "mouse yaw and pitch clamp")
+	actor.set_look(Vector2.ZERO)
+	await _tap("use")
+	_check(not game.pump.running, "too far to toggle")
+	Input.action_press("forward")
+	await _ticks(20)
+	_check(is_equal_approx(actor.velocity.z, -3.8), "walk")
+	Input.action_press("sprint")
+	await _ticks(10)
+	_check(is_equal_approx(actor.velocity.z, -6.4), "sprint")
+	Input.action_release("forward")
+	Input.action_release("sprint")
+	await _ticks(15)
+	_check(InteractionTarget.in_sight(actor) == game.switch_target, "pump inside ray")
+	await _tap("use")
+	await _ticks(190)
+	_check(game.pump.running and is_equal_approx(game.pump.pressure, 4.5), "pump settles")
+	await _tap("use")
+	await _ticks(305)
+	_check(not game.pump.running and is_zero_approx(game.pump.pressure), "pump bleeds down")
+
+	actor.position = Vector3(-5.3, 0.01, 3)
+	Input.action_press("crouch")
+	Input.action_press("forward")
+	await _ticks(56)
+	Input.action_release("forward")
+	Input.action_release("crouch")
+	await _ticks(10)
+	_check(actor.crouched and absf(actor.position.z - 1.2) < 0.2, "cannot stand under service pipe")
+	Input.action_press("forward")
+	await _ticks(42)
+	Input.action_release("forward")
+	_check(not actor.crouched and actor.position.z < 0, "stands after clearing pipe")
+	actor.position = Vector3(5.3, 0.01, 3)
+	await _ticks(12)
+	Input.action_press("forward")
+	await _ticks(13)
+	await _tap("jump")
+	await _ticks(15)
+	_check(actor.position.y > 0.7, "jump apex")
+	await _ticks(38)
+	Input.action_release("forward")
+	_check(actor.position.z < 0.6 and actor.is_on_floor(), "jump over barrier and land")
+
+	actor.position = Vector3(1.35, 0.01, 3)
+	await _ticks(10)
+	actor.set_look(Vector2(0, -0.61))
+	await _tap("use")
+	_check(game.item.holder == 1, "pick up")
+	game.item.take(2)
+	_check(game.item.holder == 1, "no double grab")
+	actor.set_look(Vector2.ZERO)
+	await _ticks(55)
+	_check(game.item.position.y > 1.1, "body follows the camera")
+	await _tap("use")
+	await _ticks(90)
+	_check(game.item.holder == 0 and game.item.position.y < 0.45, "release and fall")
+
+	var net: StationSession = game.session
+	net._store_motion(1, Vector2(99, 50), Vector2(0, 30), false, false)
+	_check(net.commands[1].move.length() <= 1.00001 and is_equal_approx(net.commands[1].look.y, 1.52),
+		"host bounds input")
+	net._store_motion(1, Vector2(NAN, 1), Vector2.ZERO, false, false)
+	net._store_action(777, true, true, Vector2.ZERO)
+	_check(net.commands[1].move.is_finite() and not net.commands.has(777), "reject invalid input and unknown peer")
+	await _key(KEY_ESCAPE)
+	_check(ui.overlay.visible and not ui.hud.visible, "ESC opens menu")
+	await _key(KEY_ESCAPE)
+	_check(ui.hud.visible, "ESC resumes")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	await _ticks(5)
+	_check(current_scene != null and not current_scene.active and current_scene.ui.overlay.visible,
+		"leave and reload menu")
+	print("SOLO checks=", checks, " failed=", failed)
+	quit(1 if failed else 0)

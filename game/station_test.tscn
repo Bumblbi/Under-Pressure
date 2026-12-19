@@ -1,0 +1,46 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://game/game.gd" id="1_game"]
+[ext_resource type="PackedScene" path="res://world/station.tscn" id="2_station"]
+[ext_resource type="Script" path="res://network/session.gd" id="3_net"]
+[ext_resource type="Script" path="res://ui/interface.gd" id="4_ui"]
+[ext_resource type="PackedScene" path="res://interaction/case.tscn" id="5_case"]
+[ext_resource type="Script" path="res://interaction/interaction_target.gd" id="6_target"]
+[ext_resource type="Script" path="res://presentation/console_view.gd" id="7_art"]
+
+[sub_resource type="BoxShape3D" id="ConsoleShape"]
+size = Vector3(1.7, 2.2, 0.8)
+
+[node name="TestHall" type="Node3D"]
+script = ExtResource("1_game")
+
+[node name="Station" parent="." instance=ExtResource("2_station")]
+
+[node name="Console" type="StaticBody3D" parent="."]
+position = Vector3(0, 0, -2)
+
+[node name="Collision" type="CollisionShape3D" parent="Console"]
+position = Vector3(0, 1.1, 0)
+shape = SubResource("ConsoleShape")
+
+[node name="Target" type="Node" parent="Console"]
+script = ExtResource("6_target")
+
+[node name="View" type="Node3D" parent="Console"]
+script = ExtResource("7_art")
+
+[node name="ToolCase" parent="." instance=ExtResource("5_case")]
+position = Vector3(1.35, 0.26, 0.8)
+
+[node name="Workers" type="Node3D" parent="."]
+
+[node name="Session" type="Node" parent="."]
+script = ExtResource("3_net")
+
+[node name="Overview" type="Camera3D" parent="."]
+position = Vector3(3.6, 2.4, 3.6)
+fov = 51.0
+current = true
+
+[node name="Interface" type="CanvasLayer" parent="."]
+script = ExtResource("4_ui")
