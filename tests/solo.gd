@@ -47,6 +47,17 @@ func _key(code: Key) -> void:
 	await process_frame
 
 
+func _move_mouse(delta: Vector2) -> void:
+	# Captured Windows mouse events arrive at the window centre, over the reticle.
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(root.size) * 0.5
+	motion.global_position = motion.position
+	motion.relative = delta
+	motion.screen_relative = delta
+	Input.parse_input_event(motion)
+	await _ticks(2)
+
+
 func _run() -> void:
 	game = load("res://game/station_test.tscn").instantiate()
 	root.add_child(game)
@@ -73,10 +84,7 @@ func _run() -> void:
 		actor.set_look(Vector2(-0.2, 20.0))
 		_check(is_equal_approx(actor.get_look().y, 1.52), "camera pitch clamp")
 	else:
-		var motion := InputEventMouseMotion.new()
-		motion.screen_relative = Vector2(26, -1000)
-		Input.parse_input_event(motion)
-		await _ticks(2)
+		await _move_mouse(Vector2(26, -1000))
 		_check(actor.get_look().x < 0 and is_equal_approx(actor.get_look().y, 1.52), "mouse yaw and pitch clamp")
 	actor.set_look(Vector2.ZERO)
 	await _tap("use")
@@ -144,8 +152,15 @@ func _run() -> void:
 	_check(net.commands[1].move.is_finite() and not net.commands.has(777), "reject invalid input and unknown peer")
 	await _key(KEY_ESCAPE)
 	_check(ui.overlay.visible and not ui.hud.visible, "ESC opens menu")
+	var before := actor.get_look()
+	await _move_mouse(Vector2(-35, 40))
+	_check(actor.get_look().is_equal_approx(before), "menu blocks mouse look")
 	await _key(KEY_ESCAPE)
 	_check(ui.hud.visible, "ESC resumes")
+	await _move_mouse(Vector2(-35, 40))
+	_check(root.gui_get_hovered_control() == null, "reticle passes mouse motion through HUD")
+	if DisplayServer.get_name() != "headless":
+		_check(actor.get_look().x > before.x and actor.get_look().y < before.y, "look resumes after ESC")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)

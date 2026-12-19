@@ -104,7 +104,8 @@ func _make_menu() -> void:
 	message.position = Vector2(0, 536)
 	message.add_theme_color_override("font_color", AMBER)
 	message.add_theme_font_size_override("font_size", 18)
-	_caption(sheet, "ИСПЫТАТЕЛЬНЫЙ ЗАЛ     /     0.1.0", Vector2(0, 594), 14, MUTED)
+	var version: String = ProjectSettings.get_setting("application/config/version")
+	_caption(sheet, "ИСПЫТАТЕЛЬНЫЙ ЗАЛ     /     " + version, Vector2(0, 594), 14, MUTED)
 
 
 func _make_hud() -> void:
@@ -120,6 +121,8 @@ func _make_hud() -> void:
 	_chip(help, Control.PRESET_CENTER_BOTTOM, Vector2(0, -38))
 	help.add_theme_font_size_override("font_size", 15)
 	var dot := Panel.new()
+	# Captured mouse motion hits the reticle before the player's _unhandled_input.
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(dot)
 	dot.set_anchors_preset(Control.PRESET_CENTER)
 	dot.offset_left = -5
