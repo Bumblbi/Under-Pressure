@@ -102,18 +102,7 @@ func _build_wheel() -> void:
 	add_child(_wheel)
 	_disc(self, Vector3(0, 1.30, 0.192), 0.142, 0.055, INK)
 	_disc(self, Vector3(0, 1.30, 0.26), 0.065, 0.111, STEEL)
-	var rim := TorusMesh.new()
-	rim.inner_radius = 0.258
-	rim.outer_radius = 0.342
-	rim.rings = 36
-	rim.ring_segments = 10
-	_mount(_wheel, rim, Vector3.ZERO, RED).rotation.x = PI / 2
-	for i in 3:
-		var spoke := _box(_wheel, Vector3.ZERO, Vector3(0.046, 0.6, 0.035), RED)
-		spoke.rotation.z = i * PI / 3
-	_disc(_wheel, Vector3.ZERO, 0.094, 0.083, RED)
-	_disc(_wheel, Vector3.BACK * 0.048, 0.043, 0.03, STEEL, 6)
-	_disc(_wheel, Vector3(0, 0.299, 0.044), 0.032, 0.018, ENAMEL)
+	WorkshopArt.module(_wheel, "valve").scale = Vector3.ONE * 1.49
 
 
 func _build_indicator() -> void:

@@ -29,7 +29,6 @@ var _tank_text: Label3D
 var _filter_text: Label3D
 var _box := BoxMesh.new()
 var _cylinder := CylinderMesh.new()
-var _rim := TorusMesh.new()
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 var _batches := {}
 
@@ -37,10 +36,6 @@ var _batches := {}
 func _ready() -> void:
 	_cylinder.radial_segments = 32
 	_cylinder.rings = 0
-	_rim.inner_radius = 0.18
-	_rim.outer_radius = 0.235
-	_rim.rings = 28
-	_rim.ring_segments = 8
 	_control("valve_n", "СЕВЕР", -2.65)
 	_control("valve_s", "ЮГ", -1.45)
 	_control("valve_t", "БАК", 1.45)
@@ -119,48 +114,31 @@ func _angle(bar: float) -> float:
 
 
 func _manometer(hand: Node3D, at: Vector3) -> void:
-	_pipe(at, 0.207, 0.06, INK, Vector3.BACK)
-	_pipe(at + Vector3.BACK * 0.033, 0.184, 0.013, Color("fff9e6"), Vector3.BACK)
-	for i in 13:
-		var turn := Basis(Vector3.BACK, _angle(i * 0.5))
-		var tick := Vector3(0.009, 0.032 if i % 2 == 0 else 0.016, 0.005)
-		_block(at + turn * Vector3(0, 0.157, 0.041), tick, RED if i >= 10 else INK, turn)
+	WorkshopArt.module(self, "gauge", at)
 	_label("3", at + Vector3(0, 0.103, 0.045), 0.056, INK)
 	_label("0      6", at + Vector3(0, -0.066, 0.045), 0.055, INK)
 	_label("бар", at + Vector3(0, -0.115, 0.045), 0.047, INK)
 	hand.position = at + Vector3.BACK * 0.054
 	hand.rotation.z = _angle(0)
 	add_child(hand)
-	_moving(hand, _box, Vector3(0, 0.055, 0), Vector3(0.013, 0.18, 0.008), RED)
-	_pipe(at + Vector3.BACK * 0.061, 0.02, 0.015, INK, Vector3.BACK)
+	WorkshopArt.module(hand, "needle")
 
 
 func _wheel(wheel: Node3D, at: Vector3, color: Color) -> void:
 	_pipe(at - Vector3.BACK * 0.075, 0.084, 0.15, INK, Vector3.BACK)
 	wheel.position = at
 	add_child(wheel)
-	_moving(wheel, _rim, Vector3.ZERO, Vector3.ONE, color).rotation.x = PI / 2
-	for i in 3:
-		var spoke := _moving(wheel, _box, Vector3.ZERO, Vector3(0.037, 0.4, 0.029), color)
-		spoke.rotation.z = i * PI / 3
-	_moving(wheel, _box, Vector3(0, 0.208, 0.027), Vector3(0.04, 0.04, 0.01), INK)
-	_pipe(at + Vector3.BACK * 0.023, 0.055, 0.035, STEEL, Vector3.BACK)
+	WorkshopArt.module(wheel, "regulator" if color == GOLD else "valve")
 
 
 func _vessel(is_tank: bool) -> void:
 	var base := Vector3(COLUMN if is_tank else -COLUMN, 0, -3.3)
-	var finish := PAINT if is_tank else GOLD
 	var vessel := _solid(base + Vector3.UP * 1.61, Vector3(1.52, 3.22, 1.62))
 	if not is_tank:
 		var target := InteractionTarget.new()
 		vessel.add_child(target)
 		targets["filter"] = target
-	_pipe(base + Vector3.UP * 0.17, 0.76, 0.34, INK)
-	_pipe(base + Vector3.UP * 1.76, 0.667, 2.85, INK if is_tank else finish)
-	for y in [0.4, 2.73, 3.14]:
-		_pipe(base + Vector3.UP * y, 0.735, 0.16, STEEL)
-		_pipe(base + Vector3.UP * y, 0.74, 0.075, INK)
-	_pipe(base + Vector3.UP * 2.93, 0.699, 0.31, finish)
+	WorkshopArt.module(self, "tank" if is_tank else "filter", base)
 	_label("БАК" if is_tank else "ФИЛЬТР", base + Vector3(0, 2.93, 0.71), 0.17, ENAMEL if is_tank else INK)
 	_block(base + Vector3(0, 0.74, 0.72), Vector3(1.03, 0.29, 0.13), INK)
 	var readout := _label("—", base + Vector3(0, 0.74, 0.79), 0.14, MINT)
@@ -173,11 +151,6 @@ func _vessel(is_tank: bool) -> void:
 			_block(tick, Vector3(0.18 if i % 5 == 0 else 0.09, 0.028, 0.034), ENAMEL)
 	else:
 		_filter_text = readout
-		for i in 24:
-			var fin := Vector3.BACK.rotated(Vector3.UP, i * TAU / 24) * 0.671
-			_pipe(base + fin + Vector3.UP * 1.64, 0.034, 2.14, Color("c4752e"))
-		for y in [1.01, 2.29]:
-			_pipe(base + Vector3.UP * y, 0.717, 0.08, PAINT)
 
 
 func _solid(at: Vector3, size: Vector3) -> StaticBody3D:

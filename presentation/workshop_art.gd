@@ -71,57 +71,19 @@ static func tool(kind: String, title: String) -> CarryBody:
 	body.add_child(target)
 	var size := Vector3(0.47, 0.1, 0.17)
 	match kind:
-		"wrench":
-			box(body, Vector3.ZERO, Vector3(0.42, 0.055, 0.075), STEEL)
-			box(body, Vector3(0.08, 0, 0), Vector3(0.25, 0.07, 0.09), ORANGE)
-			for side in [-1, 1]:
-				box(body, Vector3(-0.174, 0, side * 0.064), Vector3(0.135, 0.065, 0.05), STEEL)
-			box(body, Vector3(-0.125, 0, 0), Vector3(0.052, 0.07, 0.14), STEEL)
-		"driver":
-			horizontal(body, -0.07, 0.31, 0.033, STEEL)
-			horizontal(body, 0.105, 0.23, 0.093, GOLD)
-			for x in [0.02, 0.18]:
-				horizontal(body, x, 0.045, 0.102, DARK)
-			box(body, Vector3(-0.215, 0, 0), Vector3(0.05, 0.012, 0.05), STEEL)
 		"pipe":
 			size = Vector3(0.53, 0.24, 0.24)
 			body.mass = 2.4
-			horizontal(body, 0, 0.49, 0.18, TEAL)
-			for x in [-0.225, 0.225]:
-				horizontal(body, x, 0.055, 0.24, STEEL)
-				horizontal(body, x * 1.12, 0.02, 0.148, DARK)
 		"fuse":
 			size = Vector3(0.3, 0.12, 0.125)
-			horizontal(body, 0, 0.22, 0.093, WHITE)
-			horizontal(body, 0, 0.036, 0.1, RED)
-			for x in [-0.11, 0.11]:
-				horizontal(body, x, 0.07, 0.123, GOLD)
 		"clamp":
 			size = Vector3(0.3, 0.24, 0.17)
-			var rim := TorusMesh.new()
-			rim.inner_radius = 0.081
-			rim.outer_radius = 0.12
-			var ring := box(body, Vector3.ZERO, Vector3.ONE, GOLD)
-			ring.mesh = rim
-			ring.rotation.x = PI / 2
-			box(body, Vector3(0.1, 0, 0), Vector3(0.086, 0.06, 0.12), STEEL)
-			box(body, Vector3(0.11, 0, 0), Vector3(0.04, 0.13, 0.04), DARK, true)
 		"drain":
 			size = Vector3(0.38, 0.46, 0.34)
 			body.mass = 2.1
-			box(body, Vector3(0, -0.043, 0), Vector3(0.29, 0.32, 0.29), GOLD, true)
-			for y in [-0.19, -0.125, 0.094]:
-				box(body, Vector3(0, y, 0), Vector3(0.32, 0.055, 0.32), DARK, true)
-			for x in [-0.095, 0.095]:
-				box(body, Vector3(x, 0.16, 0), Vector3(0.04, 0.14, 0.06), DARK)
-			box(body, Vector3(0, 0.22, 0), Vector3(0.23, 0.04, 0.06), DARK)
-			horizontal(body, 0.14, 0.15, 0.088, STEEL)
 		"lamp":
 			size = Vector3(0.43, 0.17, 0.17)
-			horizontal(body, 0, 0.39, 0.103, DARK)
-			horizontal(body, 0.02, 0.19, 0.113, ORANGE)
-			horizontal(body, -0.145, 0.115, 0.168, DARK)
-			horizontal(body, -0.205, 0.02, 0.13, WHITE)
+	module(body, kind)
 	collide(body, size)
 	var mark := box(body, Vector3(0, size.y * 0.5, 0), Vector3(0.09, 0.024, 0.11), RED)
 	mark.name = "Fault"
@@ -146,3 +108,12 @@ static func gloves(camera: Camera3D) -> Node3D:
 			box(hand, Vector3(0.026 * (i - 1.5), 0.006, -0.122), Vector3(0.024, 0.064, 0.053), DARK)
 		box(hand, Vector3(-side * 0.055, 0.03, -0.073), Vector3(0.036, 0.043, 0.067), DARK).rotation.y = -side * 0.47
 	return pair
+
+
+static func module(parent: Node3D, id: String, at := Vector3.ZERO, yaw := 0.0) -> Node3D:
+	var scene := load("res://models/%s.glb" % id) as PackedScene
+	var model := scene.instantiate() as Node3D
+	parent.add_child(model)
+	model.position = at
+	model.rotation.y = yaw
+	return model

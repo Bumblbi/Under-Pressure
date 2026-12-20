@@ -1,5 +1,5 @@
 extends Node3D
-## Static test hall. All dimensions in metres. Only the solids participate in gameplay.
+## Lower pump hall. All dimensions in metres. Only the solids participate in gameplay.
 
 const PETROL := Color("16454e")
 const TEAL := Color("16898a")
@@ -24,10 +24,9 @@ func _ready() -> void:
 	_drum.rings = 1
 	_room()
 	_identification()
-	var bend := _elbow()
 	for side in [-1, 1]:
 		_windows(side)
-		_pump(side, bend)
+		_pump(side)
 		_service_pipe(side, 1.25 if side < 0 else 0.04)
 		_floor_paint(side)
 	_batch_meshes()
@@ -36,21 +35,25 @@ func _ready() -> void:
 func _room() -> void:
 	_solid(Vector3(0, -0.15, 0), Vector3(16, 0.3, 18))
 	_solid(Vector3(0, 7.1, 0), Vector3(16, 0.2, 18))
-	_box(Vector3(0, 7.1, 0), Vector3(16, 0.2, 18), ROOF)
+	_box(Vector3(0, 7.05, 0), Vector3(16, 0.1, 18), ROOF)
 	_box(Vector3(0, -0.08, 0), Vector3(16, 0.15, 18), STEEL)
 	for x in range(-7, 8, 2):
 		for z in range(-8, 9, 2):
 			_box(Vector3(x, -0.04, z), Vector3(1.982, 0.08, 1.982), Color("8c9995"))
 	for s in [-1, 1]:
-		_solid(Vector3(8.15 * s, 3.5, 0), Vector3(0.3, 7, 18))
+		for section in [Vector2(-3, 12), Vector2(7.5, 3)]:
+			var at := Vector3(8.15 * s, 3.5, section.x)
+			var extent := Vector3(0.3, 7, section.y)
+			_solid(at, extent)
+			_box(at, extent, PLASTER)
+			_box(Vector3(7.99 * s, 1.15, section.x), Vector3(0.05, 2.3, section.y), PETROL)
+		_box(Vector3(8.15 * s, 5, 4.5), Vector3(0.3, 4, 3), PETROL)
+		_solid(Vector3(8.15 * s, 5, 4.5), Vector3(0.3, 4, 3))
 		_solid(Vector3(0, 3.5, 9.15 * s), Vector3(16, 7, 0.3))
-		_box(Vector3(8.15 * s, 3.5, 0), Vector3(0.3, 7, 18), PLASTER)
 		_box(Vector3(0, 3.5, 9.15 * s), Vector3(16, 7, 0.3), PLASTER)
 		for band in [[1.13, 2.26, PETROL], [2.41, 0.13, AMBER], [0.1, 0.2, IRON]]:
 			var h: float = band[0]
-			var edge := 0.02 if h < 0.5 else 0.0
-			_box(Vector3((8.01 - edge) * s, h, 0), Vector3(0.06, band[1], 18), band[2])
-			_box(Vector3(0, h, (9.01 - edge) * s), Vector3(16, band[1], 0.06), band[2])
+			_box(Vector3(0, h, 8.98 * s), Vector3(16, band[1], 0.06), band[2])
 		for z in [-6, -2, 2, 6]:
 			var point := Vector3(2.9 * s, 6.05, z)
 			for offset in [-1, 1]:
@@ -61,7 +64,7 @@ func _room() -> void:
 		fill.position = Vector3(0, 4.5, s * 3.5)
 		fill.omni_range = 9.0
 		fill.light_color = LIGHT
-		fill.light_energy = 0.48
+		fill.light_energy = 0.88
 		add_child(fill)
 	for z in [-8, -4, 0, 4, 8]:
 		_box(Vector3(0, 6.67, z), Vector3(16, 0.57, 0.13), STEEL)
@@ -77,7 +80,7 @@ func _windows(side: int) -> void:
 		for dz in [-0.8, 0.0, 0.8]:
 			_box(Vector3(7.86 * side, 4.49, z + dz), Vector3(0.09, 2.68, 0.065), IRON)
 		_box(Vector3(7.86 * side, 4.83, z), Vector3(0.1, 0.075, 3.3), IRON)
-	for z in [-8, -4, 0, 4, 8]:
+	for z in [-8, -4, 0, 2.75, 6.25, 8]:
 		var column := Vector3(7.82 * side, 3.5, z)
 		_box(column, Vector3(0.36, 7, 0.32), STEEL)
 		_box(column + Vector3.DOWN * 2.9, Vector3(0.42, 1.2, 0.39), AMBER)
@@ -104,38 +107,16 @@ func _identification() -> void:
 	_label("С Л У Ж Е Б Н Ы Й   В Ъ Е З Д", Vector3(0, 4.29, 8.67), 0.0031, PAINT, PI)
 
 
-func _pump(side: int, bend: ArrayMesh) -> void:
+func _pump(side: int) -> void:
 	var x := 3.1 * side
 	var footing := Vector3(x, 0.15, -4.7)
-	var centre := Vector3(x, 1.36, -4.7)
-	_box(footing, Vector3(2.4, 0.3, 2.72), STEEL)
-	_box(footing + Vector3.UP * 0.18, Vector3(2.32, 0.08, 2.64), AMBER)
 	_solid(footing, Vector3(2.4, 0.3, 2.72))
 	_solid(Vector3(x, 1.34, -4.7), Vector3(2, 2, 2.4))
-	for offset in [-0.6, 0.6]:
-		_box(footing + Vector3(offset, 0.49, 0), Vector3(0.37, 0.6, 1.8), IRON)
 	_pipe(Vector3(x, 1.36, -7.3), 0.38, 3.4, Vector3.BACK, TEAL)
 	_solid(Vector3(x, 1.36, -7.3), Vector3(0.76, 0.76, 3.4))
-	_pipe(centre, 0.92, 1.85, Vector3.BACK, TEAL)
-	for z in [-5.64, -3.76]:
-		_pipe(Vector3(x, 1.36, z), 1.0, 0.16, Vector3.BACK, PETROL)
-	_pipe(Vector3(x, 1.36, -3.65), 0.79, 0.12, Vector3.BACK, AMBER)
-	_pipe(Vector3(x, 1.36, -3.57), 0.68, 0.09, Vector3.BACK, IRON)
-	for i in 16:
-		var angle := TAU * i / 16
-		var radial := Vector3(cos(angle), sin(angle), 0)
-		_pipe(centre + radial * 0.9 + Vector3.BACK * 1.04, 0.044, 0.07, Vector3.BACK, ALLOY)
-		_box(centre + radial * 0.91, Vector3(0.12, 0.08, 1.68), PETROL, Basis(Vector3.BACK, angle))
-	for i in range(-5, 6):
-		var width := 2.0 * sqrt(0.65 ** 2 - (0.11 * i) ** 2)
-		_box(Vector3(x, 1.36 + 0.11 * i, -3.51), Vector3(width, 0.048, 0.06), STEEL)
-	_pipe(Vector3(x, 1.36, -3.47), 0.28, 0.08, Vector3.BACK, PETROL)
-	_label("А" if side < 0 else "Б", Vector3(x, 1.36, -3.417), 0.0036, PAINT)
 	_pipe(Vector3(x, 2.75, -4.7), 0.36, 1.5, Vector3.UP, TEAL)
 	_solid(Vector3(x, 2.95, -4.7), Vector3(0.8, 1.38, 0.8))
 	_flange(Vector3(x, 2.84, -4.7), Vector3.UP)
-	var rot := Basis(Vector3.UP, PI if side > 0 else 0.0)
-	_add(bend, TEAL, Transform3D(rot, Vector3(3.85 * side, 3.5, -4.7)))
 	_pipe(Vector3(5.925 * side, 4.25, -4.7), 0.36, 4.15, Vector3.RIGHT, TEAL)
 	_solid(Vector3(5.55 * side, 4.25, -4.7), Vector3(4.9, 0.76, 0.76))
 	for joint in [4.24, 6.9]:
@@ -246,18 +227,3 @@ func _batch_meshes() -> void:
 
 
 # A 90° section of torus, matching the 24-sided straight discharge pipe.
-func _elbow() -> ArrayMesh:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for step in 13:
-		var radial := Vector3.RIGHT.rotated(Vector3.BACK, step * PI / 24)
-		for i in 24:
-			var normal := radial * cos(i * TAU / 24) + Vector3.BACK * sin(i * TAU / 24)
-			surface.set_normal(normal)
-			surface.add_vertex(radial * 0.75 + normal * 0.36)
-			if step < 12:
-				var a := step * 24 + i
-				var b := step * 24 + (i + 1) % 24
-				for index in [a, b, a + 24, b, b + 24, a + 24]:
-					surface.add_index(index)
-	return surface.commit()

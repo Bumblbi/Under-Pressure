@@ -17,9 +17,19 @@ func depth(zone: int) -> float:
 	return litres[zone] / LITRES_PER_M[zone]
 
 
+## Only the main hall is inside the two visible water slabs.
+static func zone_at(point: Vector3) -> int:
+	if absf(point.x) > 8.0 or absf(point.z) > 9.0 or point.y >= 7.0:
+		return -1
+	return 0 if point.z < 0 else 1
+
+
 ## Both zones share a level floor at local Y = 0. The body origin is its feet.
 func immersion(feet: Vector3) -> float:
-	var level := depth(0 if feet.z < 0.0 else 1)
+	var zone := zone_at(feet)
+	if zone < 0:
+		return 0.0
+	var level := depth(zone)
 	return maxf(0.0, level - maxf(feet.y, 0.0))
 
 

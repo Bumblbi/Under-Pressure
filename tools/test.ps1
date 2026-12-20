@@ -84,6 +84,9 @@ try {
     & $Godot --headless --path . --log-file "$run/portable.log" --fixed-fps 60 --quit-after 6000 --script res://tests/portable.gd
     Assert-Log 'portable' 'PORTABLE checks=\d+ failed=0'
     if ($LASTEXITCODE -ne 0) { throw 'Portable drain test failed' }
+    & $Godot --headless --path . --log-file "$run/works.log" --fixed-fps 60 --quit-after 6000 --script res://tests/works.gd
+    Assert-Log 'works' 'WORKS failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'Station layout failed' }
     Invoke-LanTest 2
     Invoke-LanTest 4
     Invoke-LanTest 2 -Incident

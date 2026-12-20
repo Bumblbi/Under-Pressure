@@ -102,6 +102,7 @@ func _display_water() -> void:
 	$Console/View.display_state(water.parts.pump_a.setting, water.parts.g_header.pressure,
 		water.parts.pump_a.blocked)
 	$WaterRig.display_state(water)
+	$Works.display(systems, get_physics_process_delta_time())
 	for key in controls:
 		if key == "filter":
 			continue

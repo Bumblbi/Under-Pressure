@@ -7,3 +7,6 @@
 *.cfg text eol=lf
 *.ps1 text eol=lf
 *.png binary
+*.glb binary
+*.blend binary
+*.py text eol=lf

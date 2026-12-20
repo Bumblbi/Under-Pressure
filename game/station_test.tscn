@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://game/game.gd" id="1_game"]
 [ext_resource type="PackedScene" path="res://world/station.tscn" id="2_station"]
@@ -15,6 +15,8 @@
 [ext_resource type="Script" path="res://presentation/service_bay.gd" id="11_bay"]
 [ext_resource type="Script" path="res://interaction/workshop.gd" id="12_shop"]
 
+[ext_resource type="Script" path="res://world/works.gd" id="13_works"]
+
 [sub_resource type="BoxShape3D" id="ConsoleShape"]
 size = Vector3(1.7, 2.2, 0.8)
 
@@ -23,6 +25,9 @@ script = ExtResource("1_game")
 layout = ExtResource("8_layout")
 
 [node name="Station" parent="." instance=ExtResource("2_station")]
+
+[node name="Works" type="StaticBody3D" parent="."]
+script = ExtResource("13_works")
 
 [node name="FloodView" type="Node3D" parent="."]
 script = ExtResource("10_flood")

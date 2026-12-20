@@ -16,3 +16,4 @@ override.cfg
 .idea/
 Thumbs.db
 .DS_Store
+*.blend[0-9]*

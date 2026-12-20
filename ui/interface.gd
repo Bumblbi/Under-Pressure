@@ -110,7 +110,7 @@ func _make_menu() -> void:
 	message.add_theme_color_override("font_color", AMBER)
 	message.add_theme_font_size_override("font_size", 18)
 	var version: String = ProjectSettings.get_setting("application/config/version")
-	_caption(sheet, "ИСПЫТАТЕЛЬНЫЙ ЗАЛ     /     " + version, Vector2(0, 594), 14, MUTED)
+	_caption(sheet, "СТАНЦИЯ 07     /     " + version, Vector2(0, 594), 14, MUTED)
 
 
 func _make_hud() -> void:

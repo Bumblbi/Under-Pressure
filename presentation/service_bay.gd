@@ -127,12 +127,8 @@ func _gate() -> void:
 		_body(Vector3(x, 1.35, 1.25), Vector3(1.0 if x < 5 else 1.4, 2.7, 0.23), Art.TEAL)
 	_body(Vector3(5.81, 2.55, 1.25), Vector3(1.62, 0.3, 0.3), Art.DARK)
 	Art.label(self, Vector3(5.81, 2.55, 1.42), "04   /   СЛУЖЕБНАЯ", 0.116)
-	door = _body(Vector3(5.81, 1.19, 1.48), Vector3(1.58, 2.38, 0.16), Art.STEEL, "door")
-	Art.box(door, Vector3(0, 0.47, 0.084), Vector3(1.14, 0.66, 0.045), Art.DARK)
-	for i in 4:
-		Art.box(door, Vector3(0, 0.26 + i * 0.136, 0.11), Vector3(0.95, 0.045, 0.04), Art.TEAL)
-	for side in [-1, 1]:
-		Art.box(door, Vector3(-0.56, -0.06, 0.11 * side), Vector3(0.09, 0.4, 0.09), Art.GOLD)
+	door = _body(Vector3(5.81, 1.19, 1.48), Vector3(1.58, 2.38, 0.16), Color.TRANSPARENT, "door")
+	Art.module(door, "door")
 
 
 func display(s: StationSystems, open: bool, gate: bool, cover: bool, fuse_present: bool,

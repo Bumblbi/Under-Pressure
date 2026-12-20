@@ -162,6 +162,10 @@ func act(id: int, actor: Technician, adjust: int, hand: int) -> String:
 		if not adjust:
 			target.activated.emit(id)
 		return ""
+	if key.begins_with("station_"):
+		if not adjust and not order(id, ServiceBay.KEYS.find(key.trim_prefix("station_")) + 1):
+			return "Занято или отсутствует деталь"
+		return ""
 	if key in ServiceBay.KEYS:
 		var code := ServiceBay.KEYS.find(key) + 1
 		if not cabinet or bay.shutter.position.y < 2.92 or adjust:
@@ -279,7 +283,7 @@ func advance(workers: Dictionary[int, Technician]) -> void:
 	var drain := items[DRAIN]
 	systems.portable_zone = -1
 	if drain.powered and not drain.holder and drain.global_position.y < 0.31 and drain.linear_velocity.length() < 0.5:
-		systems.portable_zone = 0 if drain.global_position.z < 0 else 1
+		systems.portable_zone = FloodZones.zone_at(drain.global_position)
 
 
 func sync_fuse() -> void:
