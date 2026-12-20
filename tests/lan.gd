@@ -156,8 +156,16 @@ func _incident() -> void:
 	if game.session.mode == "host":
 		s.step(15.0)
 		print("READY FLOODED")
-		while s.grid.source != 1 or not s.grid.running[0] or not s.grid.running[1] or s.pumps[0].setting != 0:
+		while game.workers.size() < 2:
 			await physics_frame
+		var visitor: Technician = game.workers[game.workers.keys().back()]
+		var apex := 0.0
+		var distance := 0.0
+		while s.grid.source != 1 or not s.grid.running[0] or not s.grid.running[1] or s.pumps[0].setting != 0:
+			apex = maxf(apex, visitor.position.y)
+			distance = maxf(distance, visitor.position.x - 1.35)
+			await physics_frame
+		_verify_motion(distance, apex)
 		print("HOST remote stop and reserve drainage")
 		while game.workers.size() > 1:
 			await physics_frame
@@ -165,6 +173,25 @@ func _incident() -> void:
 		while not s.grid.wet_trip or not s.jammed[2] or s.crack != 2 or s.flood.depth(1) < 0.05:
 			await physics_frame
 		print("CLIENT received rupture and both levels")
+		var actor: Technician = game.workers[game.session.local_id]
+		var start := actor.position.x
+		Input.action_press("right")
+		await create_timer(0.65).timeout
+		Input.action_release("right")
+		await create_timer(0.35).timeout
+		var distance := actor.position.x - start
+		Input.action_press("jump")
+		await physics_frame
+		await physics_frame
+		Input.action_release("jump")
+		var apex := 0.0
+		for i in 45:
+			await physics_frame
+			apex = maxf(apex, actor.position.y)
+			var surface: MeshInstance3D = game.get_node("FloodView")._surfaces[1]
+			if absf(surface.position.y + surface.scale.y * 0.5 - s.flood.depth(1)) > 0.00001:
+				printerr("FAIL client flood surface")
+		_verify_motion(distance, apex)
 		for value in [6, 1, 4, 5]:
 			game.ui.dispatch.ordered.emit(value)
 			await create_timer(0.18).timeout
@@ -176,3 +203,9 @@ func _incident() -> void:
 		game.active = false
 		game.multiplayer.multiplayer_peer.disconnect_peer(1)
 		await process_frame
+
+
+func _verify_motion(distance: float, apex: float) -> void:
+	print("WET distance %.3f apex %.3f" % [distance, apex])
+	if distance < 0.85 or distance > 1.85 or apex < 0.15 or apex > 0.48:
+		printerr("FAIL wet network motion")

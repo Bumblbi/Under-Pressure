@@ -151,7 +151,9 @@ func _draw() -> void:
 		_text(541 + i * 74, 356, "КЛИН" if s.jammed[i] else "%d / 3" % s.impacts[i], BAD if s.jammed[i] else GOOD, 16)
 	_text(810, 114, "03    ЗАТОПЛЕНИЕ", WATER)
 	for i in 2:
-		_text(810, 153 + i * 69, "%s     %.1f см     %s" % [["Зал", "Вход"][i], 100 * f.depth(i), "−3.5 л/с" if g.running[i] else "—"], WHITE, 20)
+		var cm := 100.0 * f.depth(i)
+		var reading := "<0.01" if cm > 0 and cm < 0.01 else "%.2f" % cm
+		_text(810, 153 + i * 69, "%s     %s см     %s" % [["Зал", "Вход"][i], reading, "−3.5 л/с" if g.running[i] else "—"], WHITE, 20)
 		_bar(810, 168 + i * 69, f.depth(i) / g.WET, WATER)
 	_text(810, 276, "Зал → вход    %+.2f л/с" % f.transfer, MUTED)
 	_text(810, 306, "Откачано    %.2f л" % f.drained)

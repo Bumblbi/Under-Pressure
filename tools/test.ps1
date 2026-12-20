@@ -67,6 +67,9 @@ try {
     & $Godot --headless --path . --log-file "$run/solo.log" --fixed-fps 60 --quit-after 5000 --script res://tests/solo.gd
     Assert-Log 'solo' 'SOLO checks=\d+ failed=0'
     if ($LASTEXITCODE -ne 0) { throw 'Solo test failed' }
+    & $Godot --headless --path . --log-file "$run/flood.log" --fixed-fps 60 --quit-after 6000 --script res://tests/flood.gd
+    Assert-Log 'flood' 'FLOOD checks=\d+ failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'Flood scene test failed' }
     Invoke-LanTest 2
     Invoke-LanTest 4
     Invoke-LanTest 2 -Incident

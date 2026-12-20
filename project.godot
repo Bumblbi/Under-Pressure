@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Under Pressure"
-config/version="0.4.0"
+config/version="0.4.1"
 run/main_scene="res://game/station_test.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://ui/icon.svg"

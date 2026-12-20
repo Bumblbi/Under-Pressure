@@ -90,7 +90,8 @@ func _adjust(_actor: int, direction: int, key: String) -> void:
 
 
 func _display_water() -> void:
-	$FloodView.refresh(systems)
+	if session.mode != "join":
+		$FloodView.refresh(systems)
 	$Console/View.display_state(water.parts.pump_a.setting, water.parts.g_header.pressure,
 		water.parts.pump_a.blocked)
 	$WaterRig.display_state(water)
@@ -216,7 +217,7 @@ func _advance(delta: float) -> void:
 		if cmd.order != 0:
 			systems.command(cmd.order)
 			cmd.order = 0
-		var depth := systems.flood.depth(0 if worker.position.z < 0 else 1)
+		var depth := systems.flood.immersion(worker.position)
 		var interacting := cmd.use or cmd.adjust != 0
 		worker.simulate(delta, cmd.move, cmd.use_look if interacting else cmd.look, cmd.sprint, cmd.low, cmd.jump, depth)
 		if interacting:
@@ -253,6 +254,8 @@ func _receive(states: Dictionary, data: PackedFloat64Array, pose: Transform3D, h
 	if not systems.apply_snapshot(data):
 		_leave("Версии станции не совпадают")
 		return
+	# A network snapshot may arrive between physics frames.
+	$FloodView.refresh(systems)
 	for id in workers.keys():
 		if not states.has(id):
 			_remove(id)

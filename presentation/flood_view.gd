@@ -11,7 +11,7 @@ func _ready() -> void:
 	for i in 2:
 		var plane := MeshInstance3D.new()
 		var slab := BoxMesh.new()
-		slab.size = Vector3(15.96, 1, 9.0)
+		slab.size = Vector3(16.0, 1, 9.0)
 		plane.mesh = slab
 		plane.material_override = surface
 		plane.position.z = -4.5 if i == 0 else 4.5
@@ -67,9 +67,10 @@ func refresh(s: StationSystems) -> void:
 	for i in 2:
 		var depth := s.flood.depth(i)
 		var surface := _surfaces[i]
-		surface.visible = depth > 0.0001
+		surface.visible = depth > 0.0
 		surface.scale.y = maxf(depth, 0.0002)
-		surface.position.y = depth * 0.5
+		# Keep a non-singular mesh, with any excess thickness below the floor.
+		surface.position.y = depth - surface.scale.y * 0.5
 		_indicators[i].albedo_color = Color("27ffd5") if s.grid.running[i] else Color("ffb42c")
 	_jet.visible = s.leak_rate > 0.01
 	var width := clampf(s.leak_rate * 0.024, 0.024, 0.16)

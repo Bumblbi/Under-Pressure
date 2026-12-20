@@ -12,6 +12,12 @@ func depth(zone: int) -> float:
 	return litres[zone] / LITRES_PER_M[zone]
 
 
+## Both zones share a level floor at local Y = 0. The body origin is its feet.
+func immersion(feet: Vector3) -> float:
+	var level := depth(0 if feet.z < 0.0 else 1)
+	return maxf(0.0, level - maxf(feet.y, 0.0))
+
+
 func step(dt: float, leak: float, overflow: float, active: Array[bool]) -> void:
 	litres[0] += leak
 	litres[1] += overflow

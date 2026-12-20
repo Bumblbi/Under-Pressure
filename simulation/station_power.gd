@@ -51,7 +51,7 @@ func distribute(dt: float, pumps: Array[WaterPart], failed: Array[bool], flood: 
 		var pump := pumps[i]
 		pump.blocked = not live or not motors or failed[i]
 		load_kw += motor_kw(pump)
-		running[i] = live and drains[i] and flood.litres[i] > 0.001
+		running[i] = live and drains[i] and flood.litres[i] > 0.0
 		if running[i]:
 			load_kw += 1.2
 	overload = maxf(0.0, overload + dt * (1.0 if load_kw > CAPACITY[source] else -1.0))
