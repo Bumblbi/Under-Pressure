@@ -182,9 +182,11 @@ save('fixture')
 for i in range(36):
     z=-(i+.5)*10/36
     y=(i+1)*.2
-    box(0,y-.105,z,2.95,.21,10/36,0)
-    box(0,y-.025,z,2.94,.05,.277,5)
-    box(0,y-.028,z+.12,2.95,.056,.04,2)
+    # Separate riser, tread and brass nose. Only the tread reaches the walking plane.
+    run=10/36
+    box(0,y-.123,z,2.93,.154,run-.004,0)
+    box(0,y-.025,z-.022,2.95,.05,run-.044,5)
+    box(0,y-.028,z+run/2-.021,2.95,.056,.042,2)
     if i%3==0:
         for x in [-1.4,1.4]: cyl(x,y+.465,z,.036,1,2,n=8)
 for x in [-1.4,1.4]:

@@ -47,7 +47,7 @@ func _run() -> void:
 		actor.position = Vector3(4*side, 7.21, -2.0)
 		await _walk("back", 2, 3.3, 1)
 		_check(actor.position.z > 3, "room passage")
-	actor.position = Vector3(-4, 7.21, -4.23)
+	actor.position = Vector3(-4, 7.21, -6.83)
 	actor.set_look(Vector2(0,-0.35))
 	game.systems.adjust("pump_a", 1.0)
 	for i in 12:
@@ -58,7 +58,7 @@ func _run() -> void:
 	Input.action_release("use")
 	_check(game.systems.pumps[0].setting == 0, "dispatch uses common STOP")
 	_check(FloodZones.zone_at(Vector3(9.7, 0, 4)) == -1 and FloodZones.zone_at(actor.position) == -1, "dry stair and office")
-	actor.position = Vector3(2.1, 7.21, -4.23)
+	actor.position = Vector3(2.1, 7.21, -6.83)
 	for tick in 14:
 		await physics_frame
 	while Time.get_ticks_msec() - game.session.commands[1].last_action < 160:

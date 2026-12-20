@@ -1,6 +1,6 @@
 # Архитектура Under Pressure
 
-**Версия 0.6.1** · [Игровой замысел](GAME_DESIGN.md) · [Проверки](TESTING.md)
+**Версия 0.6.2** · [Игровой замысел](GAME_DESIGN.md) · [Проверки](TESTING.md)
 
 Godot 4.7.2 Standard, типизированный GDScript, Jolt Physics, рендерер Compatibility. Единица длины равна метру. Физика работает с частотой 60 Гц. Точка входа — [game/station_test.tscn](game/station_test.tscn).
 

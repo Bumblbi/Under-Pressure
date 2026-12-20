@@ -29,7 +29,14 @@ func _sign(at: Vector3, caption: String, yaw := 0.0, width := 3.8) -> void:
 	Art.label(panel, Vector3(0, 0, 0.05), caption, 0.204, Color("fff3cf"))
 
 
-func _light(at: Vector3) -> void:
+func _light(at: Vector3, ceiling: float) -> void:
+	# Two tension cables from the fixture casing to ceiling anchors.
+	var length := ceiling - at.y
+	for dx in [-0.76, 0.76]:
+		var base: Vector3 = at + Vector3.RIGHT * dx
+		Art.box(self, base + Vector3.UP * length/2, Vector3(0.034, length, 0.034), Art.STEEL, true)
+		Art.box(self, base + Vector3.UP * (length-0.035), Vector3(0.16, 0.08, 0.16), Art.STEEL)
+		Art.box(self, base + Vector3.UP * 0.09, Vector3(0.105, 0.065, 0.105), Art.GOLD)
 	Art.module(self, "fixture", at)
 	var light := OmniLight3D.new()
 	add_child(light)
@@ -55,13 +62,13 @@ func _ready() -> void:
 		Art.module(self, "elbow", Vector3(x, 3.5, -4.7), PI if side < 0 else 0.0).scale = Vector3(1.07, 1.07, 1.82)
 		_alarm(Vector3(x + side * 0.67, 2.13, -4.22))
 		_sign(Vector3(5.85 * side, 3.66, -3.31), "ФИЛЬТРАЦИЯ" if side < 0 else "РЕЗЕРВУАРЫ", 0, 2.99)
-		_sign(Vector3(7.85 * side, 2.86, 4.5), "01    /    НАВЕРХ", -side * TURN, 2.9)
+		_sign(Vector3(7.91 * side, 2.72, 4.5), "01    /    НАВЕРХ", -side * TURN, 2.9)
 		_stair(side)
 	_sign(Vector3(0, 5.37, -4.65), "−01    /    НАСОСНЫЙ ЗАЛ")
 	_sign(Vector3(0, 3.56, 7.6), "−01    /    МАСТЕРСКАЯ", PI)
-	_sign(Vector3(-7.71, 2.2, -0.5), "ДРЕНАЖ   /   01", TURN, 2.6)
+	_sign(Vector3(-7.93, 2.2, -2.0), "ДРЕНАЖ   /   01", TURN, 2.6)
 	for s in [-1, 1]:
-		_light(Vector3(3.2*s, 4.65, -0.5))
+		_light(Vector3(3.2*s, 4.65, -0.5), 7.0)
 		for pos in [Vector3(5.85*s, 3.66, -3.31), Vector3(1.48*s, 5.37, -4.65), Vector3(1.48*s, 3.56, 7.6)]:
 			var h: float = 6.99 - pos.y
 			Art.box(self, pos + Vector3.UP*h/2, Vector3(0.048, h, 0.048), Art.DARK)
@@ -82,16 +89,25 @@ func _stair(side: int) -> void:
 			var post := Vector3(x+offset, (step+1)*0.2+0.465, 3.5-(step+0.5)*10/36)
 			_solid(post, Vector3(0.072, 1, 0.072))
 	_block(Vector3(x, -0.1, 4.75), Vector3(3.24, 0.2, 2.5), Art.STEEL)
-	_block(Vector3(side * 9.65, DECK - 0.11, -7.75), Vector3(3.31, 0.22, 2.5), Art.STEEL)
+	_block(Vector3(side * 9.675, DECK - 0.11, -7.75), Vector3(3.35, 0.22, 2.5), Art.STEEL)
 	_block(Vector3(side * 11.46, 5.6, -1.5), Vector3(0.22, 11.2, 15.4), Art.TEAL)
-	_block(Vector3(x, 5.6, 6.12), Vector3(3.35, 11.2, 0.24), Art.DARK)
+	_block(Vector3(x, 5.6, 6.105), Vector3(3.35, 11.2, 0.24), Art.DARK)
 	_block(Vector3(x, 5.6, -9.12), Vector3(3.35, 11.2, 0.24), Art.DARK)
 	_block(Vector3(x, 11.3, -1.5), Vector3(3.4, 0.2, 15.4), Art.DARK)
-	_block(Vector3(8.13 * side, 9.1, -0.25), Vector3(0.26, 4.2, 12.5), Art.TEAL)
-	_sign(Vector3(x, 9.1, -8.97), "01    /    СТАНЦИЯ", 0, 2.9)
+	_solid(Vector3(8.13 * side, 9.1, -0.25), Vector3(0.26, 4.2, 12.5))
+	Art.box(self, Vector3(side*8.15, 7.1, -0.25), Vector3(0.3, 0.2, 12.5), Art.DARK)
+	# Continue the office wall finish on the room side of the stair shaft.
+	for i in 8:
+		Art.module(self, "wall", Vector3(side*8.1, DECK, -5.53125+i*1.9375), TURN).scale.x = 0.96875
+	Art.box(self, Vector3(side*8.21, 9.2, 1.25), Vector3(0.15, 4, 15.5), Art.TEAL)
+	Art.box(self, Vector3(side*8.15, 1.5, 2.98), Vector3(0.4, 3, 0.075), Art.DARK)
+	# One continuous finish over the hall plaster, lintel and upper partition.
+	Art.box(self, Vector3(side*8.32, 7.1, -0.25), Vector3(0.06, 8.2, 12.5), Art.TEAL)
+	Art.box(self, Vector3(side*8.32, 1.5, -1.75), Vector3(0.06, 3, 9.5), Art.TEAL)
+	_sign(Vector3(x, 9.1, -8.955), "01    /    СТАНЦИЯ", 0, 2.9)
 	for z in [-6, -2, 2]:
-		_light(Vector3(x, 10.6 - (z + 6) * 0.72, z))
-		Art.box(self, Vector3(side * 11.31, 7.8 - (z+6)*0.72, z), Vector3(0.12, 0.15, 5), Art.GOLD, false).rotation.x = slope
+		_light(Vector3(x, 10.6 - (z + 6) * 0.72, z), 11.2)
+	Art.box(self, Vector3(side*11.31, 4.56, -1.5), Vector3(0.12, 0.15, 12.32), Art.GOLD).rotation.x = slope
 
 
 func _upper() -> void:
@@ -117,28 +133,32 @@ func _upper() -> void:
 			Art.module(self, "wall", Vector3(0, DECK, z), TURN)
 			_solid(Vector3(0, 9.2, z), Vector3(0.24, 4, 2))
 	for s in [-1, 1]:
-		_block(Vector3(8.13*s, 9.2, 7.5), Vector3(0.26, 4, 3), Art.TEAL)
+		_solid(Vector3(8.13*s, 9.2, 7.5), Vector3(0.26, 4, 3))
 		_solid(Vector3(0, 9.2, 9.1*s), Vector3(16, 4, 0.2))
 		_block(Vector3(4*s, 10.6, 0), Vector3(4, 1.2, 0.22), Art.TEAL)
 		_block(Vector3(0, 10.6, 5*s), Vector3(0.22, 1.2, 4), Art.TEAL)
 		_sign(Vector3(4*s, 10.39, -0.17), "03   /   СКЛАД" if s < 0 else "04   /   РАЗДЕВАЛКА", PI)
 		_sign(Vector3(4*s, 10.39, 0.17), "01   /   ДИСПЕТЧЕРСКАЯ" if s < 0 else "02   /   ЭЛЕКТРОЩИТОВАЯ")
-		_sign(Vector3(s*7.9, 9.98, -7.74), "−01   /   ВНИЗ", -s*TURN, 2.38)
+		_block(Vector3(s*8.1, 10.6, -7.75), Vector3(0.2, 1.2, 2.5), Art.TEAL)
+		_sign(Vector3(s*7.95, 10.38, -7.74), "−01   /   ВНИЗ", -s*TURN, 2.38)
 		_sign(Vector3(s*0.2, 10.38, -5), "02   /   ЭЛЕКТРОЩИТОВАЯ" if s < 0 else "01   /   ДИСПЕТЧЕРСКАЯ", s*TURN)
 		_sign(Vector3(s*0.2, 10.38, 5), "04   /   РАЗДЕВАЛКА" if s < 0 else "03   /   СКЛАД", s*TURN)
 		for z in [-5.2, 4.8]:
-			_light(Vector3(s*4, 10.89, z))
+			_light(Vector3(s*4, 10.89, z), 11.2)
 			_alarm(Vector3(s*1.65, 9.6, signf(z)*0.31))
 		for z in [2, 4, 6]:
 			Art.module(self, "tee", Vector3(s*7.66, 10.39, z), TURN).scale.x = 1.25
-		Art.module(self, "skylight", Vector3(s*4, 9.91, -8.959))
+		if s < 0:
+			Art.module(self, "skylight", Vector3(-4, 10.49, -8.959)).scale.y = 0.59
+		else:
+			Art.module(self, "vent", Vector3(6.89, 10.02, -8.95))
 		Art.module(self, "vent", Vector3(s*6.4, 10.02, 8.95), PI)
 		Art.module(self, "badge", Vector3(s*7.94, 8.94, 2.22), -TURN*s)
 		Art.module(self, "badge", Vector3(s*0.16, 8.93, -1.61), TURN*s)
 		Art.module(self, "badge", Vector3(s*0.16, 8.93, 1.61), TURN*s)
-		for z in [-5.2, 4.8]:
+		for z in [-4.8, 4.8]:
 			for dx in [-1.6, 1.6]:
-				Art.box(self, Vector3(4*s+dx, DECK+.008, z), Vector3(.064,.012,6.52), Art.GOLD)
+				Art.box(self, Vector3(4*s+dx, DECK+.008, z), Vector3(.064,.012,5.6), Art.GOLD)
 	_furniture()
 
 
@@ -179,15 +199,15 @@ func _furniture() -> void:
 	for i in 3:
 		var x := -6.1 + i * 2.1
 		_control(["rear", "stop", "front"][i], ["Дренаж зала", "Стоп А + Б", "Дренаж входа"][i],
-			Vector3(x, DECK, -5.85), "desk", Vector3(2, 1.63, 0.8))
+			Vector3(x, DECK, -8.45), "desk", Vector3(2, 1.63, 0.8))
 		_control(["source", "reset", "motors"][i], ["Ввод", "Автомат", "Приводы"][i],
-			Vector3(2.1 + i * 1.44, DECK, -5.85), "switchboard", Vector3(1.16, 2.2, 0.7))
-	for at in [Vector3(-4, 9.62, -5.92), Vector3(3.55, 9.98, -5.92)]:
+			Vector3(2.1 + i * 1.44, DECK, -8.45), "switchboard", Vector3(1.16, 2.2, 0.7))
+	for at in [Vector3(-4, 9.62, -8.04), Vector3(3.54, 10.03, -8.04)]:
 		_block(at - Vector3.BACK*0.06, Vector3(4.2, .54, .1), Art.DARK)
 		for dx in [-1.57,1.57]:
 			Art.box(self, Vector3(at.x+dx,(11.2+at.y)/2,at.z-.06),Vector3(.06,11.2-at.y,.06),Art.STEEL)
-	readout = Art.label(self, Vector3(-4, 9.62, -5.92), "", 0.21, Art.MINT)
-	power = Art.label(self, Vector3(3.55, 9.98, -5.92), "", 0.18, Art.MINT)
+	readout = Art.label(self, Vector3(-4, 9.62, -8.04), "", 0.21, Art.MINT)
+	power = Art.label(self, Vector3(3.54, 10.03, -8.04), "", 0.18, Art.MINT)
 	for x in [-6.6, -4.5, -2.4]:
 		Art.module(self, "rack", Vector3(x, DECK, 8.32), PI)
 		_frame(self, Vector3(x, DECK, 8.32), [0.14, 0.86, 1.58, 2.32], 2.4)
