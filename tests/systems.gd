@@ -137,6 +137,21 @@ func _faults() -> void:
 
 
 func _flood() -> void:
+	for initial in [[0.19, 0.05], [0.05, 0.19]]:
+		var zones := FloodZones.new()
+		zones.litres = [160 * initial[0], 130 * initial[1]]
+		var inventory: float = zones.litres[0] + zones.litres[1]
+		var gap := zones.depth(0) - zones.depth(1)
+		var frames := 0
+		while absf(gap) > 0.01 and frames < 300:
+			zones.step(1.0 / 60.0, 0, 0, [false, false])
+			frames += 1
+			var after := zones.depth(0) - zones.depth(1)
+			if after * gap < 0 or absf(after) > absf(gap):
+				break
+			gap = after
+		_check(absf(gap) <= 0.01 and absf(zones.litres[0] + zones.litres[1] - inventory) < 1e-8,
+			"14 cm to 1 cm in %.2f s, no overshoot or loss" % (frames / 60.0))
 	var s := _plant()
 	s.adjust("pump_a", 1)
 	s.adjust("valve_n", 0)

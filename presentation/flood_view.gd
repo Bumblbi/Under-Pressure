@@ -13,7 +13,7 @@ func _ready() -> void:
 		var slab := BoxMesh.new()
 		slab.size = Vector3(16.0, 1, 9.0)
 		plane.mesh = slab
-		plane.material_override = surface
+		plane.material_override = surface.duplicate()
 		plane.position.z = -4.5 if i == 0 else 4.5
 		plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		plane.hide()
@@ -68,6 +68,9 @@ func refresh(s: StationSystems) -> void:
 		var depth := s.flood.depth(i)
 		var surface := _surfaces[i]
 		surface.visible = depth > 0.0
+		var material := surface.material_override as ShaderMaterial
+		material.set_shader_parameter("level", depth)
+		material.set_shader_parameter("adjacent", s.flood.depth(1 - i))
 		surface.scale.y = maxf(depth, 0.0002)
 		# Keep a non-singular mesh, with any excess thickness below the floor.
 		surface.position.y = depth - surface.scale.y * 0.5
