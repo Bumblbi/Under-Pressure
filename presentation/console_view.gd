@@ -14,7 +14,7 @@ var _wheel := Node3D.new()
 var _needle := Node3D.new()
 var _lamp := StandardMaterial3D.new()
 var _status: Label3D
-var _running := false
+var _setting := 0.0
 var _turn: Tween
 
 
@@ -24,19 +24,19 @@ func _ready() -> void:
 	_build_wheel()
 	_build_indicator()
 	_set_lamp(false)
-	display_state(false, 0.0)
+	display_state(0.0, 0.0)
 
 
-func display_state(running: bool, pressure: float) -> void:
+func display_state(setting: float, pressure: float) -> void:
 	_needle.rotation.z = _dial_angle(clampf(pressure, 0.0, 6.0))
-	if running == _running:
+	if setting == _setting:
 		return
-	_running = running
-	_set_lamp(running)
+	_setting = setting
+	_set_lamp(setting > 0)
 	if _turn and _turn.is_valid():
 		_turn.kill()
 	_turn = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_turn.tween_property(_wheel, "rotation:z", -PI * 0.75 if running else 0.0, 0.42)
+	_turn.tween_property(_wheel, "rotation:z", -PI * 0.75 * setting, 0.28)
 
 
 func _set_lamp(on: bool) -> void:
@@ -44,7 +44,7 @@ func _set_lamp(on: bool) -> void:
 	_lamp.emission = _lamp.albedo_color
 	_lamp.emission_energy_multiplier = 0.65 if on else 0.25
 	_lamp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_status.text = "ВКЛ" if on else "ВЫКЛ"
+	_status.text = "%d %%" % roundi(_setting * 100)
 
 
 func _build_housing() -> void:
@@ -67,7 +67,7 @@ func _build_housing() -> void:
 				Vector3(0.135, 0.055, 0.008), INK)
 			stripe.rotation.z = side * PI / 6
 	_label("НАСОС", Vector3(-0.49, 2.0, 0.175), 0.112, INK)
-	_label("07", Vector3(-0.49, 1.793, 0.175), 0.282, INK)
+	_label("А", Vector3(-0.49, 1.793, 0.175), 0.282, INK)
 
 
 func _dial_angle(bar: float) -> float:

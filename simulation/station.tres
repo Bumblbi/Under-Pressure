@@ -1,0 +1,202 @@
+[gd_resource type="Resource" script_class="WaterLayout" format=3]
+
+[ext_resource type="Script" path="res://simulation/water_layout.gd" id="1_layout"]
+[ext_resource type="Script" path="res://simulation/water_spec.gd" id="2_spec"]
+
+[sub_resource type="Resource" id="intake"]
+script = ExtResource("2_spec")
+id = "intake"
+label = "Вход"
+kind = 0
+compliance = 1.75
+initial_volume = 1.925
+
+[sub_resource type="Resource" id="header"]
+script = ExtResource("2_spec")
+id = "header"
+label = "Напор"
+kind = 0
+compliance = 1.2
+
+[sub_resource type="Resource" id="clean"]
+script = ExtResource("2_spec")
+id = "clean"
+label = "После фильтра"
+kind = 0
+
+[sub_resource type="Resource" id="fork"]
+script = ExtResource("2_spec")
+id = "fork"
+label = "Развилка"
+kind = 0
+
+[sub_resource type="Resource" id="north"]
+script = ExtResource("2_spec")
+id = "north"
+label = "Узел С"
+kind = 0
+compliance = 0.65
+
+[sub_resource type="Resource" id="south"]
+script = ExtResource("2_spec")
+id = "south"
+label = "Узел Ю"
+kind = 0
+compliance = 0.65
+
+[sub_resource type="Resource" id="tank"]
+script = ExtResource("2_spec")
+id = "tank"
+label = "Резервуар"
+kind = 1
+capacity = 46
+head = 1.6
+
+[sub_resource type="Resource" id="source"]
+script = ExtResource("2_spec")
+id = "source"
+label = "Водозабор"
+kind = 6
+to_id = "intake"
+head = 1.1
+resistance = 0.11
+max_flow = 9
+
+[sub_resource type="Resource" id="pump_a"]
+script = ExtResource("2_spec")
+id = "pump_a"
+label = "Насос А"
+kind = 4
+from_id = "intake"
+to_id = "header"
+head = 4.65
+max_flow = 4.2
+resistance = 0.13
+setting = 0
+wear_rate = 0.00032
+
+[sub_resource type="Resource" id="pump_b"]
+script = ExtResource("2_spec")
+id = "pump_b"
+label = "Насос Б"
+kind = 4
+from_id = "intake"
+to_id = "header"
+head = 4.65
+max_flow = 4.2
+resistance = 0.13
+setting = 0
+wear_rate = 0.00032
+
+[sub_resource type="Resource" id="filter"]
+script = ExtResource("2_spec")
+id = "filter"
+label = "Фильтр"
+kind = 5
+from_id = "header"
+to_id = "clean"
+max_flow = 8
+resistance = 0.11
+wear_rate = 0.0012
+
+[sub_resource type="Resource" id="main"]
+script = ExtResource("2_spec")
+id = "main"
+label = "Магистраль"
+kind = 2
+from_id = "clean"
+to_id = "fork"
+max_flow = 8
+resistance = 0.075
+wear_rate = 0.000035
+
+[sub_resource type="Resource" id="valve_n"]
+script = ExtResource("2_spec")
+id = "valve_n"
+label = "Клапан «Север»"
+kind = 3
+from_id = "fork"
+to_id = "north"
+resistance = 0.14
+max_flow = 5
+wear_rate = 0.00009
+
+[sub_resource type="Resource" id="valve_s"]
+script = ExtResource("2_spec")
+id = "valve_s"
+label = "Клапан «Юг»"
+kind = 3
+from_id = "fork"
+to_id = "south"
+resistance = 0.14
+max_flow = 5
+wear_rate = 0.00009
+
+[sub_resource type="Resource" id="valve_t"]
+script = ExtResource("2_spec")
+id = "valve_t"
+label = "Клапан бака"
+kind = 3
+from_id = "fork"
+to_id = "tank"
+resistance = 0.38
+max_flow = 5
+wear_rate = 0.00009
+
+[sub_resource type="Resource" id="city_n"]
+script = ExtResource("2_spec")
+id = "city_n"
+label = "Север"
+kind = 7
+from_id = "north"
+resistance = 0.5
+max_flow = 5
+demand = 2.45
+amplitude = 0.45
+period = 28
+phase = 0.25
+
+[sub_resource type="Resource" id="city_s"]
+script = ExtResource("2_spec")
+id = "city_s"
+label = "Юг"
+kind = 7
+from_id = "south"
+resistance = 0.5
+max_flow = 5
+demand = 1.65
+amplitude = 0.55
+period = 39
+phase = -1.35
+
+[sub_resource type="Resource" id="g_header"]
+script = ExtResource("2_spec")
+id = "g_header"
+label = "Манометр коллектора"
+kind = 8
+from_id = "header"
+
+[sub_resource type="Resource" id="g_n"]
+script = ExtResource("2_spec")
+id = "g_n"
+label = "Манометр «Север»"
+kind = 8
+from_id = "north"
+
+[sub_resource type="Resource" id="g_s"]
+script = ExtResource("2_spec")
+id = "g_s"
+label = "Манометр «Юг»"
+kind = 8
+from_id = "south"
+
+[sub_resource type="Resource" id="g_t"]
+script = ExtResource("2_spec")
+id = "g_t"
+label = "Манометр бака"
+kind = 8
+from_id = "tank"
+
+[resource]
+script = ExtResource("1_layout")
+components = Array[ExtResource("2_spec")]([SubResource("intake"), SubResource("header"), SubResource("clean"), SubResource("fork"), SubResource("north"), SubResource("south"), SubResource("tank"), SubResource("source"), SubResource("pump_a"), SubResource("pump_b"), SubResource("filter"), SubResource("main"), SubResource("valve_n"), SubResource("valve_s"), SubResource("valve_t"), SubResource("city_n"), SubResource("city_s"), SubResource("g_header"), SubResource("g_n"), SubResource("g_s"), SubResource("g_t")])

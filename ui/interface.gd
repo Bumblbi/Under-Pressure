@@ -14,6 +14,8 @@ const MODES := {"solo": "ОДИН ИГРОК", "host": "ХОСТ", "join": "КЛ
 var overlay := Control.new()
 var message := Label.new()
 var hud := Control.new()
+var panel := preload("res://ui/water_panel.gd").new()
+var _diagnostics := false
 var _menu := VBoxContainer.new()
 var _join := VBoxContainer.new()
 var _pause := VBoxContainer.new()
@@ -117,7 +119,7 @@ func _make_hud() -> void:
 	_chip(_pressure, Control.PRESET_TOP_RIGHT, Vector2(-24, 40))
 	_chip(_prompt, Control.PRESET_CENTER, Vector2(0, 56))
 	var help := Label.new()
-	help.text = "WASD   Ходьба      SHIFT   Бег      ПРОБЕЛ   Прыжок      CTRL   Присесть      E   Действие      ESC   Меню"
+	help.text = "WASD  Ходьба     SHIFT  Бег     ПРОБЕЛ  Прыжок     CTRL  Присесть     E  Действие     TAB  Схема     F3  Диагностика     ESC  Меню"
 	_chip(help, Control.PRESET_CENTER_BOTTOM, Vector2(0, -38))
 	help.add_theme_font_size_override("font_size", 15)
 	var dot := Panel.new()
@@ -135,6 +137,8 @@ func _make_hud() -> void:
 	circle.set_border_width_all(2)
 	circle.border_color = INK
 	dot.add_theme_stylebox_override("panel", circle)
+	panel.hide()
+	hud.add_child(panel)
 
 
 func _chip(label: Label, anchor: Control.LayoutPreset, at: Vector2) -> void:
@@ -247,6 +251,17 @@ func _resume() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _playing and not overlay.visible:
+		if event.is_action_pressed("diagram") or event.is_action_pressed("diagnostics"):
+			var debug := event.is_action_pressed("diagnostics")
+			panel.visible = not panel.visible or _diagnostics != debug
+			_diagnostics = debug
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible else Input.MOUSE_MODE_CAPTURED
+			return
+		if event.is_action_pressed("ui_cancel") and panel.visible:
+			panel.hide()
+			_resume()
+			return
 	if event.is_action_pressed("ui_cancel"):
 		if not _playing:
 			_back()
@@ -259,9 +274,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func update_hud(mode: String, count: int, running: bool, pressure: float, prompt: String) -> void:
+func update_hud(mode: String, count: int, water: WaterNetwork, prompt: String) -> void:
 	_network.text = "07    /    " + MODES[mode] + ("     %d / 4" % count if mode != "solo" else "")
-	_pressure.text = "НАСОС   %s      %.1f БАР" % ["ВКЛ" if running else "ВЫКЛ", pressure]
-	_pressure.add_theme_color_override("font_color", MINT if running else AMBER)
+	var p := water.parts
+	var warning := ""
+	if p.tank.overflow > 0.001:
+		warning = "ПЕРЕЛИВ    "
+	elif p.g_header.pressure >= 5:
+		warning = "ВЫСОКОЕ ДАВЛЕНИЕ    "
+	elif p.city_n.flow + p.city_s.flow < p.city_n.demand + p.city_s.demand - 0.01:
+		warning = "ДЕФИЦИТ    "
+	_pressure.text = "%s%.2f БАР     ГОРОД  %.1f / %.1f Л/С     БАК  %d%%" % [
+		warning, p.g_header.pressure, p.city_n.flow + p.city_s.flow, p.city_n.demand + p.city_s.demand,
+		roundi(100 * p.tank.volume / p.tank.spec.capacity)]
+	_pressure.add_theme_color_override("font_color", MINT if warning.is_empty() else AMBER)
+	if panel.visible:
+		panel.refresh(water, _diagnostics)
 	_prompt.visible = not prompt.is_empty()
 	_prompt.text = "E     " + prompt

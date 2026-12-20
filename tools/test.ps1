@@ -53,6 +53,9 @@ try {
     & $Godot --headless --path . --log-file "$run/import.log" --import | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
     Assert-Log 'import' 'Godot Engine'
+    & $Godot --headless --path . --log-file "$run/water.log" --quit-after 600 --script res://tests/water.gd
+    Assert-Log 'water' 'WATER checks=\d+ failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'Water simulation test failed' }
     & $Godot --headless --path . --log-file "$run/solo.log" --fixed-fps 60 --quit-after 5000 --script res://tests/solo.gd
     Assert-Log 'solo' 'SOLO checks=\d+ failed=0'
     if ($LASTEXITCODE -ne 0) { throw 'Solo test failed' }

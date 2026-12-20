@@ -75,19 +75,31 @@ func _client() -> void:
 	while game.item.holder != 0:
 		await physics_frame
 	await _approach()
-	while not game.pump.running or game.pump.pressure < 0.5:
+	var p: Dictionary[String, WaterPart] = game.water.parts
+	while p.pump_a.setting != 1.0 or p.g_header.pressure < 0.5:
 		await physics_frame
-	print("CLIENT pump=ON pressure=", game.pump.pressure)
-	while game.pump.running or game.workers[1].position.z >= 1.0:
+	print("CLIENT pump=ON pressure=", p.g_header.pressure)
+	actor.set_look(Vector2(0, -0.2))
+	await physics_frame
+	Input.action_press("decrease")
+	await physics_frame
+	await physics_frame
+	Input.action_release("decrease")
+	while p.valve_t.setting != 0.75 or p.tank.volume <= 0 or p.city_n.flow <= 0:
 		await physics_frame
-	print("CLIENT pump=OFF host moved")
+	print("CLIENT tank valve=75%, volume=", p.tank.volume)
+	while p.pump_a.setting > 0 or game.workers[1].position.z >= 1.0 or p.valve_t.flow >= 0:
+		await physics_frame
+	print("CLIENT pump=OFF host moved, tank flow reversed")
 	game.active = false
 	game.multiplayer.multiplayer_peer.disconnect_peer(1)
 	await process_frame
 
 
 func _host() -> void:
-	while not (high and moved and dropped and game.pump.running and game.pump.pressure > 0.7):
+	var p: Dictionary[String, WaterPart] = game.water.parts
+	while not (high and moved and dropped and p.pump_a.setting == 1.0
+			and p.g_header.pressure > 0.7 and p.valve_t.setting == 0.75):
 		await physics_frame
 		for id in game.workers:
 			if id == 1:
@@ -96,7 +108,7 @@ func _host() -> void:
 			high = high or (game.item.holder == id and game.item.position.y > 1.1)
 			dropped = dropped or (picked and game.item.holder == 0)
 			moved = moved or game.workers[id].position.z < 1.0
-	print("HOST saw grab, lift, drop, travel and pump=ON")
+	print("HOST saw grab, lift, drop, travel, pump=ON and tank valve=75%")
 	await _approach()
 	while game.workers.size() > 1:
 		await physics_frame
@@ -104,14 +116,18 @@ func _host() -> void:
 
 
 func _late_join() -> void:
+	var p: Dictionary[String, WaterPart] = game.water.parts
 	if game.session.mode == "host":
 		await _approach()
-		while not game.pump.running or game.pump.pressure < 1.0:
+		while p.pump_a.setting != 1 or p.g_header.pressure < 1.0 or p.tank.volume < 0.5:
 			await physics_frame
 		print("READY FOR LATE JOIN")
-	while game.workers.size() != 4 or not game.pump.running or game.pump.pressure < 1.0:
+	while game.workers.size() != 4 or p.pump_a.setting != 1 or p.g_header.pressure < 1.0 \
+			or p.tank.volume < 0.5 or p.filter.wear <= 0 or p.city_n.flow <= 0:
 		await physics_frame
-	print("FOUR pump=ON pressure=", game.pump.pressure)
+	if absf(game.water.balance_error()) > 0.00001:
+		printerr("FAIL snapshot inventory")
+	print("FOUR pump=ON pressure=", p.g_header.pressure, " tank=", p.tank.volume)
 	if game.slots[game.session.local_id] == 1:
 		game.workers[game.session.local_id].set_look(Vector2(0, -0.56))
 		await _tap_use()

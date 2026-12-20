@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Under Pressure"
-config/version="0.1.1"
+config/version="0.3.0"
 run/main_scene="res://game/station_test.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://ui/icon.svg"
@@ -49,6 +49,22 @@ crouch={
 use={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":69)]
+}
+increase={
+"deadzone": 0.5,
+"events": [Object(InputEventMouseButton,"button_index":4), Object(InputEventKey,"physical_keycode":4194320)]
+}
+decrease={
+"deadzone": 0.5,
+"events": [Object(InputEventMouseButton,"button_index":5), Object(InputEventKey,"physical_keycode":4194322)]
+}
+diagram={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":4194306)]
+}
+diagnostics={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":4194334)]
 }
 
 [layer_names]

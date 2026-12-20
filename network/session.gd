@@ -5,7 +5,7 @@ extends Node
 signal arrived(id: int)
 signal departed(id: int)
 signal failed(reason: String)
-signal received(workers: Dictionary, running: bool, pressure: float, item: Transform3D, holder: int)
+signal received(workers: Dictionary, water: PackedFloat64Array, item: Transform3D, holder: int)
 
 const PORT := 28707
 const CAPACITY := 4
@@ -20,6 +20,7 @@ class Command:
 	var low := false
 	var jump := false
 	var use := false
+	var adjust := 0
 	var use_look := Vector2.ZERO
 	var last_motion := 0
 	var last_action := -150
@@ -87,15 +88,15 @@ func _on_disconnected(id: int) -> void:
 		print("ROSTER -", id, " players=", commands.size())
 
 
-func submit(move: Vector2, look: Vector2, sprint: bool, low: bool, jump: bool, use: bool) -> void:
+func submit(move: Vector2, look: Vector2, sprint: bool, low: bool, jump: bool, use: bool, adjust: int) -> void:
 	if mode == "join":
 		_motion.rpc_id(SERVER, move, look, sprint, low)
-		if jump or use:
-			_action.rpc_id(SERVER, jump, use, look)
+		if jump or use or adjust:
+			_action.rpc_id(SERVER, jump, use, look, adjust)
 	else:
 		_store_motion(local_id, move, look, sprint, low)
-		if jump or use:
-			_store_action(local_id, jump, use, look)
+		if jump or use or adjust:
+			_store_action(local_id, jump, use, look, adjust)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
@@ -105,9 +106,9 @@ func _motion(move: Vector2, look: Vector2, sprint: bool, low: bool) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable", 0)
-func _action(jump: bool, use: bool, look: Vector2) -> void:
+func _action(jump: bool, use: bool, look: Vector2, adjust: int) -> void:
 	if mode == "host":
-		_store_action(multiplayer.get_remote_sender_id(), jump, use, look)
+		_store_action(multiplayer.get_remote_sender_id(), jump, use, look, adjust)
 
 
 func _bounded(look: Vector2) -> Vector2:
@@ -125,24 +126,28 @@ func _store_motion(id: int, move: Vector2, look: Vector2, sprint: bool, low: boo
 	cmd.last_motion = Time.get_ticks_msec()
 
 
-func _store_action(id: int, jump: bool, use: bool, look: Vector2) -> void:
-	if not commands.has(id) or not look.is_finite():
+func _store_action(id: int, jump: bool, use: bool, look: Vector2, adjust := 0) -> void:
+	if not commands.has(id) or not look.is_finite() or adjust < -1 or adjust > 1:
 		return
 	var cmd := commands[id]
 	cmd.jump = cmd.jump or jump
 	var now := Time.get_ticks_msec()
 	if use and now - cmd.last_action >= 150:
 		cmd.use = true
+		cmd.adjust = 0
 		cmd.use_look = _bounded(look)
 		cmd.last_action = now
+	elif not cmd.use and adjust != 0:
+		cmd.adjust = adjust
+		cmd.use_look = _bounded(look)
 
 
-func publish(workers: Dictionary, running: bool, pressure: float, item: Transform3D, holder: int) -> void:
+func publish(workers: Dictionary, water: PackedFloat64Array, item: Transform3D, holder: int) -> void:
 	if mode == "host" and commands.size() > 1:
-		_snapshot.rpc(workers, running, pressure, item, holder)
+		_snapshot.rpc(workers, water, item, holder)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
-func _snapshot(workers: Dictionary, running: bool, pressure: float, item: Transform3D, holder: int) -> void:
+func _snapshot(workers: Dictionary, water: PackedFloat64Array, item: Transform3D, holder: int) -> void:
 	if mode == "join" and workers.has(local_id):
-		received.emit(workers, running, pressure, item, holder)
+		received.emit(workers, water, item, holder)

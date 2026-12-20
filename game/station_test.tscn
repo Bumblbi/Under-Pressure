@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://game/game.gd" id="1_game"]
 [ext_resource type="PackedScene" path="res://world/station.tscn" id="2_station"]
@@ -7,14 +7,20 @@
 [ext_resource type="PackedScene" path="res://interaction/case.tscn" id="5_case"]
 [ext_resource type="Script" path="res://interaction/interaction_target.gd" id="6_target"]
 [ext_resource type="Script" path="res://presentation/console_view.gd" id="7_art"]
+[ext_resource type="Resource" path="res://simulation/station.tres" id="8_layout"]
+[ext_resource type="Script" path="res://presentation/water_rig.gd" id="9_rig"]
 
 [sub_resource type="BoxShape3D" id="ConsoleShape"]
 size = Vector3(1.7, 2.2, 0.8)
 
 [node name="TestHall" type="Node3D"]
 script = ExtResource("1_game")
+layout = ExtResource("8_layout")
 
 [node name="Station" parent="." instance=ExtResource("2_station")]
+
+[node name="WaterRig" type="Node3D" parent="."]
+script = ExtResource("9_rig")
 
 [node name="Console" type="StaticBody3D" parent="."]
 position = Vector3(0, 0, -2)

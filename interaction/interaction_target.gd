@@ -3,6 +3,7 @@ extends Node
 ## Place directly under a CollisionObject3D. Bind the signal on the authority.
 
 signal activated(actor_id: int)
+signal adjusted(actor_id: int, direction: int)
 
 @export var prompt := "Использовать"
 @export var enabled := true

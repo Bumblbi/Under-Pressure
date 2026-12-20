@@ -37,6 +37,7 @@ func _tap(action: StringName) -> void:
 func _key(code: Key) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
+	event.physical_keycode = code
 	event.pressed = true
 	Input.parse_input_event(event)
 	await process_frame
@@ -56,6 +57,18 @@ func _move_mouse(delta: Vector2) -> void:
 	motion.screen_relative = delta
 	Input.parse_input_event(motion)
 	await _ticks(2)
+
+
+func _wheel(button: MouseButton) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = Vector2(root.size) * 0.5
+	event.button_index = button
+	event.pressed = true
+	Input.parse_input_event(event)
+	var release := event.duplicate() as InputEventMouseButton
+	release.pressed = false
+	Input.parse_input_event(release)
+	await _ticks(3)
 
 
 func _run() -> void:
@@ -87,8 +100,9 @@ func _run() -> void:
 		await _move_mouse(Vector2(26, -1000))
 		_check(actor.get_look().x < 0 and is_equal_approx(actor.get_look().y, 1.52), "mouse yaw and pitch clamp")
 	actor.set_look(Vector2.ZERO)
+	var p: Dictionary[String, WaterPart] = game.water.parts
 	await _tap("use")
-	_check(not game.pump.running, "too far to toggle")
+	_check(p.pump_a.setting == 0, "too far to toggle")
 	Input.action_press("forward")
 	await _ticks(20)
 	_check(is_equal_approx(actor.velocity.z, -3.8), "walk")
@@ -101,10 +115,32 @@ func _run() -> void:
 	_check(InteractionTarget.in_sight(actor) == game.switch_target, "pump inside ray")
 	await _tap("use")
 	await _ticks(190)
-	_check(game.pump.running and is_equal_approx(game.pump.pressure, 4.5), "pump settles")
+	_check(p.pump_a.setting == 1 and p.g_header.pressure > 1 and p.city_n.flow > 0
+		and p.tank.volume > 0, "pump feeds tank and city")
+	await _wheel(MOUSE_BUTTON_WHEEL_DOWN)
+	_check(p.pump_a.setting == 0.75, "wheel reduces pump speed")
+	await _key(KEY_TAB)
+	_check(ui.panel.visible, "TAB opens flow diagram")
+	await _key(KEY_F3)
+	_check(ui.panel.visible and ui._diagnostics, "F3 opens live diagnostics")
+	await _tap("use")
+	_check(p.pump_a.setting == 0.75, "diagram blocks equipment input")
+	await _key(KEY_ESCAPE)
+	_check(not ui.panel.visible and not ui.overlay.visible, "ESC closes board")
+	var prior_pressure: float = p.g_header.pressure
 	await _tap("use")
 	await _ticks(305)
-	_check(not game.pump.running and is_zero_approx(game.pump.pressure), "pump bleeds down")
+	_check(p.pump_a.setting == 0 and p.g_header.pressure < prior_pressure and p.valve_t.flow < 0,
+		"stopped pump, reserve reverses")
+	for key in ["valve_n", "valve_s", "valve_t", "pump_b"]:
+		var target: InteractionTarget = game.controls[key]
+		actor.position = Vector3(target.get_parent().position.x, 0.01, 0.1)
+		actor.set_look(Vector2(0, -0.22))
+		await _ticks(3)
+		var old: float = p[key].setting
+		await _tap("use")
+		_check(p[key].setting == 1.0 - old, "operate " + key)
+	actor.set_look(Vector2.ZERO)
 
 	actor.position = Vector3(-5.3, 0.01, 3)
 	Input.action_press("crouch")
@@ -149,6 +185,8 @@ func _run() -> void:
 		"host bounds input")
 	net._store_motion(1, Vector2(NAN, 1), Vector2.ZERO, false, false)
 	net._store_action(777, true, true, Vector2.ZERO)
+	net._store_action(1, false, false, Vector2.ZERO, 15)
+	_check(net.commands[1].adjust == 0, "reject invalid adjustment")
 	_check(net.commands[1].move.is_finite() and not net.commands.has(777), "reject invalid input and unknown peer")
 	await _key(KEY_ESCAPE)
 	_check(ui.overlay.visible and not ui.hud.visible, "ESC opens menu")
