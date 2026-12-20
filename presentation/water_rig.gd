@@ -56,7 +56,7 @@ func display_state(water: WaterNetwork) -> void:
 		var part := water.parts[id]
 		var bar: float = water.parts[GAUGES[id]].pressure
 		dial.hand.rotation.z = _angle(bar)
-		dial.wheel.rotation.z = -part.setting * 0.8 * PI
+		dial.wheel.rotation.z = lerpf(dial.wheel.rotation.z, -part.setting * 0.8 * PI, 0.23)
 		dial.value.text = "ОТКЛ." if part.blocked else "%d %%" % roundi(part.setting * 100)
 		dial.value.modulate = MINT if part.setting > 0 and not part.blocked else GOLD
 		dial.flow = part.flow
@@ -150,7 +150,11 @@ func _wheel(wheel: Node3D, at: Vector3, color: Color) -> void:
 func _vessel(is_tank: bool) -> void:
 	var base := Vector3(COLUMN if is_tank else -COLUMN, 0, -3.3)
 	var finish := PAINT if is_tank else GOLD
-	_solid(base + Vector3.UP * 1.61, Vector3(1.52, 3.22, 1.62))
+	var vessel := _solid(base + Vector3.UP * 1.61, Vector3(1.52, 3.22, 1.62))
+	if not is_tank:
+		var target := InteractionTarget.new()
+		vessel.add_child(target)
+		targets["filter"] = target
 	_pipe(base + Vector3.UP * 0.17, 0.76, 0.34, INK)
 	_pipe(base + Vector3.UP * 1.76, 0.667, 2.85, INK if is_tank else finish)
 	for y in [0.4, 2.73, 3.14]:

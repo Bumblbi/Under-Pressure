@@ -1,5 +1,5 @@
 extends Control
-## Keyboard and pointer share the same seven server-checked intents.
+## Keyboard and pointer share the same six server-checked intents.
 signal ordered(value: int)
 const BOARD := Vector2(1180, 570)
 const INK := Color("081d24")
@@ -20,7 +20,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_font.font_names = PackedStringArray(["Bahnschrift", "Arial", "DejaVu Sans"])
 	_font.font_weight = 600
-	for i in 7:
+	for i in 6:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -41,8 +41,8 @@ func _ready() -> void:
 
 
 func _place() -> void:
-	for i in 7:
-		var width := 286 if i < 4 else 382
+	for i in 6:
+		var width := 286 if i < 4 else 572
 		_buttons[i].position = ((size - BOARD) * 0.5).round() + Vector2(18 + (i % 4) * width, 405 if i < 4 else 455)
 		_buttons[i].size = Vector2(width - 8, 41)
 
@@ -50,7 +50,7 @@ func _place() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	for i in 7:
+	for i in 6:
 		if event.is_action_pressed("order_%d" % (i + 1)):
 			ordered.emit(i + 1)
 			get_viewport().set_input_as_handled()
@@ -64,8 +64,8 @@ func refresh(s: StationSystems) -> void:
 	var g := s.grid
 	var captions := ["На резерв" if g.source == 0 else "На сеть", "Взвести автомат",
 		"Отключить двигатели" if g.motors else "Включить двигатели",
-		"Дренаж зала", "Дренаж входа", "Стоп обоих насосов", "Обслужить станцию"]
-	for i in 7:
+		"Дренаж зала", "Дренаж входа", "Стоп обоих насосов"]
+	for i in 6:
 		var extra := ""
 		if i in [3, 4]:
 			extra = "  •  ВКЛ" if g.drains[i - 3] else "  •  ВЫКЛ"
@@ -160,7 +160,7 @@ func _draw() -> void:
 	_text(810, 334, "Невязка    %+.6f л" % s.balance_error(), MUTED, 16)
 	_text(810, 364, "Отсечка в зале при 18 см", GOLD, 16)
 	draw_rect(Rect2(0, 511, 1180, 59), CARD)
-	var hint := "Сервис (7) устраняет неисправности. Закрывайте клапаны постепенно, чтобы избежать клина."
+	var hint := "Инструменты за спиной    /    Ключ — клапаны и трубы    •    Отвёртка — фильтр, приводы, F1"
 	if s.exercise and not s.crack and not s.service_ready() and s.water.parts.valve_n.setting == 0 and s.water.parts.valve_s.setting == 0:
 		hint = "Выходы закрыты! Остановите насосы (6) или откройте район до разрыва трубы."
 	elif g.overload > 0:
@@ -176,7 +176,15 @@ func _draw() -> void:
 	elif not s.service_ready():
 		hint = "Для сервиса остановите оба насоса (6), остудите до 50 °C и осушите обе зоны ниже 4 см (4 и 5)."
 	elif g.wet_trip:
-		hint = "Обслужите станцию (7), затем выберите сеть (1)." if s.crack or true in s.jammed else "Выберите сеть (1), взведите автомат (2), включите приводы (3)."
+		hint = "Замените секцию на стенде 03 и снимите клин ключом." if s.crack or true in s.jammed else "Выберите сеть (1), взведите автомат (2), включите приводы (3)."
 	elif not g.motors:
 		hint = "Включите щит приводов (3). Перед пуском откройте хотя бы один выход."
+	if not s.fuse_ok:
+		hint = "F1 отсутствует или сгорел. Откройте шкаф 02 и замените вставку."
+	elif not s.pipe_fitted:
+		hint = "Вставьте целую трубу в секцию 03."
+	elif s.service_ready() and s.crack:
+		hint = "За спиной    /    Секция 03    •    Снимите повреждённую трубу ключом и установите запасную."
+	elif s.service_ready() and true in s.jammed:
+		hint = "Возьмите ключ со стола 01 и примените к заклинившему клапану."
 	_text(24, 548, hint, GOLD, 19)

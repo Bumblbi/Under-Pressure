@@ -122,7 +122,7 @@ func _make_hud() -> void:
 	_chip(_pressure, Control.PRESET_TOP_RIGHT, Vector2(-24, 40))
 	_chip(_prompt, Control.PRESET_CENTER, Vector2(0, 56))
 	var help := Label.new()
-	help.text = "WASD  Ходьба     SHIFT  Бег     ПРОБЕЛ  Прыжок     CTRL  Присесть     E  Действие     TAB  Схема     F2  Щиты и аварии     F3  Диагностика     ESC  Меню"
+	help.text = "Верстак 01     E / ЛКМ  Действие     Q  Положить     ПКМ  Бросок     F  Питание     TAB  Схема     F2  Щиты     F3  Диагностика     ESC  Меню"
 	_chip(help, Control.PRESET_CENTER_BOTTOM, Vector2(0, -38))
 	help.add_theme_font_size_override("font_size", 15)
 	var dot := Panel.new()
@@ -309,4 +309,4 @@ func update_hud(mode: String, count: int, systems: StationSystems, prompt: Strin
 	if panel.visible:
 		panel.refresh(water, _diagnostics)
 	_prompt.visible = not prompt.is_empty() and not dispatch.visible and not panel.visible
-	_prompt.text = "E     " + prompt
+	_prompt.text = prompt

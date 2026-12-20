@@ -19,7 +19,7 @@ func immersion(feet: Vector3) -> float:
 	return maxf(0.0, level - maxf(feet.y, 0.0))
 
 
-func step(dt: float, leak: float, overflow: float, active: Array[bool]) -> void:
+func step(dt: float, leak: float, overflow: float, active: Array[bool], portable_zone := -1) -> void:
 	litres[0] += leak
 	litres[1] += overflow
 	var difference := depth(0) - depth(1)
@@ -29,7 +29,10 @@ func step(dt: float, leak: float, overflow: float, active: Array[bool]) -> void:
 	litres[0] -= amount
 	litres[1] += amount
 	for i in 2:
-		if active[i]:
-			var pumped := minf(litres[i], dt * DRAIN_RATE)
+		var rate := DRAIN_RATE if active[i] else 0.0
+		if i == portable_zone:
+			rate += 2.0
+		if rate > 0.0:
+			var pumped := minf(litres[i], dt * rate)
 			litres[i] -= pumped
 			drained += pumped

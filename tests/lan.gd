@@ -29,7 +29,9 @@ func _run() -> void:
 	current_scene = game
 	while not game.active:
 		await physics_frame
-	if "--incident" in OS.get_cmdline_user_args():
+	if "--crew" in args:
+		await _crew()
+	elif "--incident" in OS.get_cmdline_user_args():
 		await _incident()
 	elif "--crowd" in OS.get_cmdline_user_args():
 		await _late_join()
@@ -209,3 +211,76 @@ func _verify_motion(distance: float, apex: float) -> void:
 	print("WET distance %.3f apex %.3f" % [distance, apex])
 	if distance < 0.85 or distance > 1.85 or apex < 0.15 or apex > 0.48:
 		printerr("FAIL wet network motion")
+
+
+func _aim(actor: Technician, goal: Vector3) -> void:
+	var direction := actor.camera.global_position.direction_to(goal)
+	actor.set_look(Vector2(atan2(-direction.x, -direction.z), asin(direction.y)))
+
+
+func _crew() -> void:
+	var shop: Workshop = game.workshop
+	var host: bool = game.session.mode == "host"
+	var local: Technician = game.workers[game.session.local_id]
+	if host:
+		game.systems.crack = 2
+		game.workers[1].position = Vector3(-1.25, 0, 5.1)
+		print("CREW READY")
+	while game.workers.size() != 2:
+		await physics_frame
+	var remote: int = game.workers.keys().back()
+	if host:
+		game.workers[remote].position = Vector3(-0.15, 0, 5.1)
+	while local.position.z < 5.0:
+		await physics_frame
+	_aim(local, shop.bay.shutter.global_position)
+	await create_timer(0.25).timeout
+	# Match the arriving remote command on the same host physics tick.
+	if host:
+		while not game.session.commands[remote].use:
+			await physics_frame
+	await _tap_use()
+	await create_timer(0.4).timeout
+	if not shop.cabinet:
+		printerr("FAIL contested cabinet switched twice")
+	print("CREW contested cabinet opened once")
+	if host:
+		game.workers[1].position = Vector3(6.54, 0, 5.25)
+		game.workers[remote].position = Vector3(3.09, 0, 5.25)
+	while local.position.x < 2.9:
+		await physics_frame
+	await create_timer(0.35).timeout
+	_aim(local, shop.items[1 if host else 6].global_position)
+	await physics_frame
+	await _tap_use()
+	while shop.items[1].holder != 1 or shop.items[6].holder != remote:
+		await physics_frame
+	print("CREW independent wrench and pipe confirmed")
+	var socket: Vector3 = shop.bay.targets["section"].get_parent().global_position
+	if host:
+		await create_timer(0.4).timeout
+		for i in 150:
+			game.workers[1].position.x = lerpf(6.54, -2.44, (i + 1) / 150.0)
+			game.workers[remote].position.x = lerpf(3.09, -3.55, (i + 1) / 150.0)
+			await physics_frame
+		_aim(local, socket)
+		await create_timer(0.25).timeout
+		await _tap_use()
+	while shop.pipe != 0:
+		await physics_frame
+	if not host:
+		_aim(local, socket)
+		await create_timer(0.45).timeout
+		await _tap_use()
+	while shop.pipe != 6 or game.systems.crack != 0:
+		await physics_frame
+	if not shop.items[6].stowed or shop.items[6].holder != 0 or not shop.items[10].damaged:
+		printerr("FAIL replicated pipe state")
+	print("CREW shared repair confirmed")
+	if host:
+		while game.workers.size() != 1:
+			await physics_frame
+	else:
+		game.active = false
+		game.multiplayer.multiplayer_peer.disconnect_peer(1)
+		await process_frame

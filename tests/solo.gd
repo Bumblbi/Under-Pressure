@@ -237,9 +237,9 @@ func _exercise() -> void:
 	_check(s.grid.source == 1 and s.grid.running[0] and s.grid.running[1] and s.pumps[0].setting == 0,
 		"keyboard stops motors and powers both drains")
 	s.step(16.0)
-	game.ui.dispatch._buttons[6].pressed.emit()
+	game.session.order(7)
 	await _ticks(2)
-	_check(s.crack == 0 and not s.jammed[2] and s.flood.depth(0) < 0.001, "service button restores drained hall")
+	_check(s.crack == 2 and s.jammed[2] and s.flood.depth(0) < 0.001, "remote repair rejected even after drainage")
 	await _key(KEY_ESCAPE)
 	await _key(KEY_ESCAPE)
 	game.ui._pause.get_child(1).pressed.emit()

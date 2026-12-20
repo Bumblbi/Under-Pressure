@@ -4,8 +4,8 @@ extends RefCounted
 const VALVES := ["valve_n", "valve_s", "valve_t"]
 const RATED_BAR := 4.8
 const FILTER_LIMIT := 0.12
-const VERSION := 4
-enum Order { NONE, TRANSFER, RESET, MOTORS, REAR, FRONT, STOP, SERVICE }
+const VERSION := 5
+enum Order { NONE, TRANSFER, RESET, MOTORS, REAR, FRONT, STOP }
 var water: WaterNetwork
 var grid := StationPower.new()
 var flood := FloodZones.new()
@@ -19,6 +19,10 @@ var crack := 0
 var leak_rate := 0.0
 var clogged := false
 var exercise := false
+var portable_zone := -1
+var pipe_fitted := true
+var fuse_ok := true
+var clamped := false
 
 
 func _init(network: WaterNetwork) -> void:
@@ -61,7 +65,7 @@ func command(order: int) -> void:
 		Order.RESET:
 			grid.reset_breaker(flood.depth(0))
 		Order.MOTORS:
-			if flood.depth(0) < StationPower.RESET or grid.motors:
+			if (flood.depth(0) < StationPower.RESET and fuse_ok and pipe_fitted) or grid.motors:
 				grid.motors = not grid.motors
 		Order.REAR, Order.FRONT:
 			var zone := order - Order.REAR
@@ -69,22 +73,30 @@ func command(order: int) -> void:
 		Order.STOP:
 			for pump in pumps:
 				water.set_setting(pump.spec.id, 0.0)
-		Order.SERVICE:
-			if not service_ready():
-				return
-			failed.fill(false)
-			jammed.fill(false)
-			impacts.fill(0)
-			crack = 0
-			strain = 0.0
-			clogged = false
-			water.parts.filter.wear = 0.0
-			water.parts.main.wear = 0.0
-			for id in VALVES:
-				water.parts[id].wear = 0.0
-			for pump in pumps:
-				pump.wear = 0.0
-			exercise = false
+
+
+## Caller validates the tool and the physical installation, simulation owns the repair.
+func repair(key: String) -> bool:
+	if not service_ready():
+		return false
+	if key in VALVES:
+		var i := VALVES.find(key)
+		jammed[i] = false
+		impacts[i] = 0
+	elif key in ["pump_a", "pump_b"]:
+		failed[0 if key == "pump_a" else 1] = false
+	elif key == "filter":
+		clogged = false
+	elif key == "main":
+		pipe_fitted = true
+		crack = 0
+		strain = 0.0
+	else:
+		return false
+	water.parts[key].wear = 0.0
+	if crack == 0 and true not in jammed and pipe_fitted:
+		exercise = false
+	return true
 
 
 func step(dt: float) -> void:
@@ -96,15 +108,24 @@ func step(dt: float) -> void:
 
 
 func _tick(dt: float) -> void:
+	if not pipe_fitted or not fuse_ok:
+		grid.motors = false
+	var mains_was_live: bool = not grid.tripped[0]
 	grid.distribute(dt, pumps, failed, flood)
+	if mains_was_live and grid.tripped[0] and not grid.wet_trip:
+		fuse_ok = false
+		grid.motors = false
 	var p := water.parts
 	p.filter.blocked = clogged
+	p.main.blocked = not pipe_fitted
 	p.clean.leak_conductance = [0.0, 0.09, 2.4][crack]
+	if clamped:
+		p.clean.leak_conductance = 0.09 if crack == 2 else 0.0
 	var last_spill := water.spilled
 	var last_leak := water.leaked
 	water.step(dt)
 	leak_rate = (water.leaked - last_leak) / dt
-	flood.step(dt, water.leaked - last_leak, water.spilled - last_spill, grid.running)
+	flood.step(dt, water.leaked - last_leak, water.spilled - last_spill, grid.running, portable_zone)
 	grid.protect(flood)
 	for i in 2:
 		var pump := pumps[i]
@@ -118,7 +139,7 @@ func _tick(dt: float) -> void:
 			failed[i] = true
 	if p.filter.wear >= FILTER_LIMIT:
 		clogged = true
-	if p.clean.pressure > RATED_BAR:
+	if p.clean.pressure > RATED_BAR and pipe_fitted and not clamped:
 		strain += dt
 	elif crack == 0:
 		strain = maxf(0.0, strain - dt)
@@ -141,15 +162,16 @@ func snapshot() -> PackedFloat64Array:
 		flood.drained, flood.transfer, temperature[0], temperature[1], int(failed[0]), int(failed[1]),
 		int(jammed[0]), int(jammed[1]), int(jammed[2]), impacts[0], impacts[1], impacts[2],
 		strain, crack, leak_rate, int(clogged), int(exercise), int(pumps[0].blocked),
-		int(pumps[1].blocked), int(water.parts.filter.blocked)])
+		int(pumps[1].blocked), int(water.parts.filter.blocked), portable_zone,
+		int(pipe_fitted), int(fuse_ok), int(clamped)])
 	data.append_array(water.snapshot())
 	return data
 
 
 func apply_snapshot(data: PackedFloat64Array) -> bool:
-	if data.size() <= 35 or data[0] != VERSION or data[1] not in [0.0, 1.0]:
+	if data.size() <= 39 or data[0] != VERSION or data[1] not in [0.0, 1.0]:
 		return false
-	if not water.apply_snapshot(data.slice(35)):
+	if not water.apply_snapshot(data.slice(39)):
 		return false
 	grid.source = int(data[1])
 	grid.motors = bool(data[4])
@@ -176,4 +198,8 @@ func apply_snapshot(data: PackedFloat64Array) -> bool:
 	clogged = bool(data[30])
 	exercise = bool(data[31])
 	water.parts.filter.blocked = bool(data[34])
+	portable_zone = int(data[35])
+	pipe_fitted = bool(data[36])
+	fuse_ok = bool(data[37])
+	clamped = bool(data[38])
 	return true

@@ -27,7 +27,10 @@ var slots: Dictionary[int, int] = {}
 var active := false
 var port := StationSession.PORT
 var leaving := false
-var item_goal: Transform3D
+@onready var workshop: Workshop = $Workshop
+var _notes := {}
+var _gloves: Node3D
+var _reach := 0.0
 
 
 func _ready() -> void:
@@ -48,10 +51,14 @@ func _ready() -> void:
 		ui.message.text = "Ошибка конфигурации сети"
 		return
 	systems = StationSystems.new(water)
+	workshop.setup($ServiceBay, systems, item)
 	ui.dispatch.ordered.connect(session.order)
 	controls["pump_a"] = switch_target
 	controls.merge($WaterRig.targets)
 	for key in controls:
+		controls[key].key = key
+		if key == "filter":
+			continue
 		controls[key].activated.connect(_toggle.bind(key))
 		controls[key].adjusted.connect(_adjust.bind(key))
 	_display_water()
@@ -96,10 +103,12 @@ func _display_water() -> void:
 		water.parts.pump_a.blocked)
 	$WaterRig.display_state(water)
 	for key in controls:
+		if key == "filter":
+			continue
 		var part := water.parts[key]
 		var index := StationSystems.VALVES.find(key)
 		if index >= 0 and systems.jammed[index]:
-			controls[key].prompt = part.spec.label + "    ·    ЗАКЛИНИЛО    ·    F2  Сервис"
+			controls[key].prompt = part.spec.label + "    ·    ЗАКЛИНИЛО    ·    Нужен ключ"
 			continue
 		var action := "Закрыть" if part.setting > 0 else "Открыть"
 		if part.spec.kind == WaterSpec.Kind.PUMP:
@@ -120,7 +129,8 @@ func start(kind: String, address: String = "") -> void:
 	if result != OK:
 		ui.message.text = "Проверьте IP-адрес" if kind == "join" else "Не удалось открыть порт %d" % port
 		return
-	item.freeze = kind == "join"
+	for body in workshop.items:
+		body.freeze = kind == "join" or body.stowed
 	if kind == "join":
 		ui.connecting()
 	else:
@@ -167,13 +177,14 @@ func _add(id: int, slot: int) -> void:
 	worker.configure(id == session.local_id, slot)
 	if id == session.local_id:
 		worker.set_look(Vector2(0, -0.10))
+		_gloves = WorkshopArt.gloves(worker.camera)
 	workers[id] = worker
 	slots[id] = slot
 
 
 func _remove(id: int) -> void:
-	if item.holder == id:
-		item.release()
+	workshop.disconnect_actor(id)
+	_notes.erase(id)
 	workers[id].queue_free()
 	workers.erase(id)
 	slots.erase(id)
@@ -187,23 +198,39 @@ func _physics_process(delta: float) -> void:
 	var enabled := not ui.overlay.visible and not ui.panel.visible and not ui.dispatch.visible
 	var move := Input.get_vector("left", "right", "forward", "back") if enabled else Vector2.ZERO
 	var adjust := int(Input.is_action_just_pressed("increase")) - int(Input.is_action_just_pressed("decrease"))
+	var hand := 0
+	if enabled:
+		if Input.is_action_just_pressed("drop_item"):
+			hand = Workshop.DROP
+		elif Input.is_action_just_pressed("throw_item"):
+			hand = Workshop.THROW
+		elif Input.is_action_just_pressed("tool_power"):
+			hand = Workshop.POWER
+		if hand or adjust or Input.is_action_just_pressed("use"):
+			_reach = 1.0
 	session.submit(move, worker.get_look(), enabled and Input.is_action_pressed("sprint"),
 		enabled and Input.is_action_pressed("crouch"), enabled and Input.is_action_just_pressed("jump"),
-		enabled and Input.is_action_just_pressed("use"), adjust if enabled else 0)
+		enabled and Input.is_action_just_pressed("use"), adjust if enabled else 0, hand)
 	if session.mode != "join":
 		_advance(delta)
-	elif item.global_transform != item_goal:
-		item.global_transform = item.global_transform.interpolate_with(item_goal, minf(delta * 22, 1.0))
+	workshop.display(delta, workers, session.mode == "join")
 	for worker_id in workers:
-		workers[worker_id].carrying = item.holder == worker_id
+		workers[worker_id].carrying = workshop.held(worker_id) != null
 	_display_water()
-	var prompt := ""
-	if item.holder == id:
-		prompt = "Отпустить ящик"
-	else:
-		var target := InteractionTarget.in_sight(worker)
-		if target:
-			prompt = target.prompt
+	var body := workshop.held(id)
+	var target := InteractionTarget.in_sight(worker, body)
+	var prompt := workshop.hint(target, body)
+	if not prompt.is_empty() and (target or (body and body.kind == "case")):
+		prompt = "E     " + prompt
+	elif not body and not target and worker.camera.global_basis.z.z > 0.6 and worker.position.z > 2.5:
+		prompt = "За спиной    ·    Верстак 01 и электрощит 02"
+	_gloves.visible = enabled
+	_reach = move_toward(_reach, 0, delta * 4)
+	_gloves.position.y = lerpf(_gloves.position.y, (0.047 if body else 0.0) + _reach * 0.044, 0.32)
+	_gloves.rotation.z = _reach * 0.13
+	_gloves.position.z = -_reach * 0.08
+	if _notes.has(id) and _notes[id][1] > Engine.get_physics_frames():
+		prompt = _notes[id][0]
 	ui.update_hud(session.mode, workers.size(), systems, prompt)
 
 
@@ -215,43 +242,34 @@ func _advance(delta: float) -> void:
 			cmd.move = Vector2.ZERO
 			cmd.sprint = false
 		if cmd.order != 0:
-			systems.command(cmd.order)
+			workshop.order(id, cmd.order)
 			cmd.order = 0
 		var depth := systems.flood.immersion(worker.position)
-		var interacting := cmd.use or cmd.adjust != 0
+		var interacting := cmd.use or cmd.adjust != 0 or cmd.hand != 0
 		worker.simulate(delta, cmd.move, cmd.use_look if interacting else cmd.look, cmd.sprint, cmd.low, cmd.jump, depth)
 		if interacting:
-			_use(id, cmd.adjust)
+			var note := workshop.act(id, worker, cmd.adjust, cmd.hand)
+			_notes[id] = [note, Engine.get_physics_frames() + (65 if note else 0)]
+		cmd.hand = 0
 		cmd.jump = false
 		cmd.use = false
 		cmd.adjust = 0
-	if item.holder:
-		item.follow(workers[item.holder])
+	workshop.advance(workers)
 	systems.step(delta)
+	workshop.sync_fuse()
 	if session.mode == "host" and workers.size() > 1 and Engine.get_physics_frames() % 3 == 0:
 		var states := {}
 		for id in workers:
 			var worker := workers[id]
-			states[id] = [slots[id], worker.position, worker.velocity, worker.get_look(), worker.crouched]
-		session.publish(states, systems.snapshot(), item.global_transform, item.holder)
+			states[id] = [slots[id], worker.position, worker.velocity, worker.get_look(), worker.crouched,
+				_notes[id][0] if _notes.has(id) and _notes[id][1] > Engine.get_physics_frames() else ""]
+		session.publish(states, systems.snapshot(), workshop.pack_poses(), workshop.pack_state())
 
 
-func _use(id: int, adjust: int) -> void:
-	if item.holder == id:
-		if adjust == 0:
-			item.release()
-		return
-	var target := InteractionTarget.in_sight(workers[id])
-	if target and adjust:
-		target.adjusted.emit(id, adjust)
-	elif target:
-		target.activated.emit(id)
-
-
-func _receive(states: Dictionary, data: PackedFloat64Array, pose: Transform3D, holder: int) -> void:
+func _receive(states: Dictionary, data: PackedFloat64Array, poses: PackedFloat32Array, props: PackedInt32Array) -> void:
 	if leaving:
 		return
-	if not systems.apply_snapshot(data):
+	if not systems.apply_snapshot(data) or not workshop.receive(poses, props):
 		_leave("Версии станции не совпадают")
 		return
 	# A network snapshot may arrive between physics frames.
@@ -264,9 +282,7 @@ func _receive(states: Dictionary, data: PackedFloat64Array, pose: Transform3D, h
 		if not workers.has(id):
 			_add(id, state[0])
 		workers[id].apply_snapshot(state[1], state[2], state[3], state[4])
-	item_goal = pose
-	item.holder = holder
-	item.target.enabled = holder == 0
+		if id == session.local_id:
+			_notes[id] = [state[5], Engine.get_physics_frames() + (65 if state[5] else 0)]
 	if not active:
-		item.global_transform = pose
 		_begin()

@@ -12,6 +12,9 @@
 
 [ext_resource type="Script" path="res://presentation/flood_view.gd" id="10_flood"]
 
+[ext_resource type="Script" path="res://presentation/service_bay.gd" id="11_bay"]
+[ext_resource type="Script" path="res://interaction/workshop.gd" id="12_shop"]
+
 [sub_resource type="BoxShape3D" id="ConsoleShape"]
 size = Vector3(1.7, 2.2, 0.8)
 
@@ -42,6 +45,14 @@ script = ExtResource("7_art")
 
 [node name="ToolCase" parent="." instance=ExtResource("5_case")]
 position = Vector3(1.35, 0.26, 0.8)
+
+[node name="ServiceBay" type="Node3D" parent="."]
+position = Vector3(0, 0, 7.6)
+rotation = Vector3(0, 3.14159265, 0)
+script = ExtResource("11_bay")
+
+[node name="Workshop" type="Node" parent="."]
+script = ExtResource("12_shop")
 
 [node name="Workers" type="Node3D" parent="."]
 
