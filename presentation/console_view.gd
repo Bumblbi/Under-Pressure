@@ -14,6 +14,7 @@ var _wheel := Node3D.new()
 var _needle := Node3D.new()
 var _lamp := StandardMaterial3D.new()
 var _status: Label3D
+var _blocked := false
 var _setting := 0.0
 var _turn: Tween
 
@@ -27,12 +28,13 @@ func _ready() -> void:
 	display_state(0.0, 0.0)
 
 
-func display_state(setting: float, pressure: float) -> void:
+func display_state(setting: float, pressure: float, blocked := false) -> void:
 	_needle.rotation.z = _dial_angle(clampf(pressure, 0.0, 6.0))
-	if setting == _setting:
+	if setting == _setting and _blocked == blocked:
 		return
 	_setting = setting
-	_set_lamp(setting > 0)
+	_blocked = blocked
+	_set_lamp(setting > 0 and not blocked)
 	if _turn and _turn.is_valid():
 		_turn.kill()
 	_turn = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -44,7 +46,7 @@ func _set_lamp(on: bool) -> void:
 	_lamp.emission = _lamp.albedo_color
 	_lamp.emission_energy_multiplier = 0.65 if on else 0.25
 	_lamp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_status.text = "%d %%" % roundi(_setting * 100)
+	_status.text = "ОТКЛ." if _blocked else "%d %%" % roundi(_setting * 100)
 
 
 func _build_housing() -> void:

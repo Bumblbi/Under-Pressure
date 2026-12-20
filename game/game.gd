@@ -5,19 +5,21 @@ const PLAYER := preload("res://player/player.tscn")
 const SPAWNS := [0.0, 1.35, -1.35, 2.7]
 const Kind := WaterSpec.Kind
 const STATION_BINDINGS := {
-	"pump_a": Kind.PUMP, "pump_b": Kind.PUMP, "source": Kind.SOURCE,
+	"clean": Kind.JUNCTION, "pump_a": Kind.PUMP, "pump_b": Kind.PUMP, "source": Kind.SOURCE,
 	"filter": Kind.FILTER, "main": Kind.PIPE, "tank": Kind.TANK,
 	"valve_n": Kind.VALVE, "valve_s": Kind.VALVE, "valve_t": Kind.VALVE,
 	"city_n": Kind.CONSUMER, "city_s": Kind.CONSUMER,
 	"g_header": Kind.GAUGE, "g_n": Kind.GAUGE, "g_s": Kind.GAUGE, "g_t": Kind.GAUGE,
 }
 
+@export var exercise := false
 @export var layout: WaterLayout
 @onready var session: StationSession = $Session
 @onready var ui: StationUI = $Interface
 @onready var item: CarryBody = $ToolCase
 @onready var switch_target: InteractionTarget = $Console/Target
 
+var systems: StationSystems
 var water := WaterNetwork.new()
 var controls: Dictionary[String, InteractionTarget] = {}
 var workers: Dictionary[int, Technician] = {}
@@ -45,6 +47,8 @@ func _ready() -> void:
 		push_error(error)
 		ui.message.text = "Ошибка конфигурации сети"
 		return
+	systems = StationSystems.new(water)
+	ui.dispatch.ordered.connect(session.order)
 	controls["pump_a"] = switch_target
 	controls.merge($WaterRig.targets)
 	for key in controls:
@@ -62,6 +66,11 @@ func _ready() -> void:
 		port = clampi(int(args[args.find("--port") + 1]), 1024, 65535)
 	if returning:
 		print("MENU RESTORED")
+	elif exercise:
+		systems.start_exercise()
+		start("host" if "--host" in args else "solo")
+	elif "--cascade" in args:
+		start.call_deferred("cascade")
 	elif "--host" in args:
 		start("host")
 	elif "--join" in args:
@@ -73,27 +82,38 @@ func _ready() -> void:
 
 
 func _toggle(_actor: int, key: String) -> void:
-	water.set_setting(key, 0.0 if water.parts[key].setting > 0 else 1.0)
+	systems.adjust(key, 0.0 if water.parts[key].setting > 0 else 1.0)
 
 
 func _adjust(_actor: int, direction: int, key: String) -> void:
-	water.set_setting(key, water.parts[key].setting + direction * 0.25)
+	systems.adjust(key, water.parts[key].setting + direction * 0.25)
 
 
 func _display_water() -> void:
-	$Console/View.display_state(water.parts.pump_a.setting, water.parts.g_header.pressure)
+	$FloodView.refresh(systems)
+	$Console/View.display_state(water.parts.pump_a.setting, water.parts.g_header.pressure,
+		water.parts.pump_a.blocked)
 	$WaterRig.display_state(water)
 	for key in controls:
 		var part := water.parts[key]
+		var index := StationSystems.VALVES.find(key)
+		if index >= 0 and systems.jammed[index]:
+			controls[key].prompt = part.spec.label + "    ·    ЗАКЛИНИЛО    ·    F2  Сервис"
+			continue
 		var action := "Закрыть" if part.setting > 0 else "Открыть"
 		if part.spec.kind == WaterSpec.Kind.PUMP:
 			action = "Остановить" if part.setting > 0 else "Запустить"
+		if part.spec.kind == Kind.VALVE and part.setting >= 0.75 and part.inlet.pressure > 1.0:
+			action = "Резко закрыть  ·  риск клина"
 		controls[key].prompt = "%s    ·    %s  %d%%    ·    Колесо / ↑↓   ±25%%" % [
 			action, part.spec.label, roundi(part.setting * 100)]
 
 
 func start(kind: String, address: String = "") -> void:
 	if not session.mode.is_empty():
+		return
+	if kind == "cascade":
+		get_tree().change_scene_to_file("res://game/cascade.tscn")
 		return
 	var result := session.start(kind, address.strip_edges(), port)
 	if result != OK:
@@ -125,7 +145,10 @@ func _leave(reason: String = "") -> void:
 func _reset() -> void:
 	session.close()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().reload_current_scene()
+	if exercise:
+		get_tree().change_scene_to_file("res://game/station_test.tscn")
+	else:
+		get_tree().reload_current_scene()
 
 
 func _spawn_host_side(id: int) -> void:
@@ -160,7 +183,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var id := session.local_id
 	var worker := workers[id]
-	var enabled := not ui.overlay.visible and not ui.panel.visible
+	var enabled := not ui.overlay.visible and not ui.panel.visible and not ui.dispatch.visible
 	var move := Input.get_vector("left", "right", "forward", "back") if enabled else Vector2.ZERO
 	var adjust := int(Input.is_action_just_pressed("increase")) - int(Input.is_action_just_pressed("decrease"))
 	session.submit(move, worker.get_look(), enabled and Input.is_action_pressed("sprint"),
@@ -180,7 +203,7 @@ func _physics_process(delta: float) -> void:
 		var target := InteractionTarget.in_sight(worker)
 		if target:
 			prompt = target.prompt
-	ui.update_hud(session.mode, workers.size(), water, prompt)
+	ui.update_hud(session.mode, workers.size(), systems, prompt)
 
 
 func _advance(delta: float) -> void:
@@ -190,8 +213,12 @@ func _advance(delta: float) -> void:
 		if Time.get_ticks_msec() - cmd.last_motion > StationSession.TIMEOUT_MSEC:
 			cmd.move = Vector2.ZERO
 			cmd.sprint = false
+		if cmd.order != 0:
+			systems.command(cmd.order)
+			cmd.order = 0
+		var depth := systems.flood.depth(0 if worker.position.z < 0 else 1)
 		var interacting := cmd.use or cmd.adjust != 0
-		worker.simulate(delta, cmd.move, cmd.use_look if interacting else cmd.look, cmd.sprint, cmd.low, cmd.jump)
+		worker.simulate(delta, cmd.move, cmd.use_look if interacting else cmd.look, cmd.sprint, cmd.low, cmd.jump, depth)
 		if interacting:
 			_use(id, cmd.adjust)
 		cmd.jump = false
@@ -199,13 +226,13 @@ func _advance(delta: float) -> void:
 		cmd.adjust = 0
 	if item.holder:
 		item.follow(workers[item.holder])
-	water.step(delta)
+	systems.step(delta)
 	if session.mode == "host" and workers.size() > 1 and Engine.get_physics_frames() % 3 == 0:
 		var states := {}
 		for id in workers:
 			var worker := workers[id]
 			states[id] = [slots[id], worker.position, worker.velocity, worker.get_look(), worker.crouched]
-		session.publish(states, water.snapshot(), item.global_transform, item.holder)
+		session.publish(states, systems.snapshot(), item.global_transform, item.holder)
 
 
 func _use(id: int, adjust: int) -> void:
@@ -223,7 +250,7 @@ func _use(id: int, adjust: int) -> void:
 func _receive(states: Dictionary, data: PackedFloat64Array, pose: Transform3D, holder: int) -> void:
 	if leaving:
 		return
-	if not water.apply_snapshot(data):
+	if not systems.apply_snapshot(data):
 		_leave("Версии станции не совпадают")
 		return
 	for id in workers.keys():

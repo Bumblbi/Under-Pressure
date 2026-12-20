@@ -22,12 +22,16 @@ func _process(_delta: float) -> bool:
 
 
 func _run() -> void:
-	game = load("res://game/station_test.tscn").instantiate()
+	var args := OS.get_cmdline_user_args()
+	var drill := "--incident" in args and "--host" in args
+	game = load("res://game/cascade.tscn" if drill else "res://game/station_test.tscn").instantiate()
 	root.add_child(game)
 	current_scene = game
 	while not game.active:
 		await physics_frame
-	if "--crowd" in OS.get_cmdline_user_args():
+	if "--incident" in OS.get_cmdline_user_args():
+		await _incident()
+	elif "--crowd" in OS.get_cmdline_user_args():
 		await _late_join()
 	elif game.session.mode == "host":
 		await _host()
@@ -145,3 +149,30 @@ func _late_join() -> void:
 		print("RELEASE on disconnect")
 		if game.session.mode == "host":
 			await create_timer(0.5).timeout
+
+
+func _incident() -> void:
+	var s: StationSystems = game.systems
+	if game.session.mode == "host":
+		s.step(15.0)
+		print("READY FLOODED")
+		while s.grid.source != 1 or not s.grid.running[0] or not s.grid.running[1] or s.pumps[0].setting != 0:
+			await physics_frame
+		print("HOST remote stop and reserve drainage")
+		while game.workers.size() > 1:
+			await physics_frame
+	else:
+		while not s.grid.wet_trip or not s.jammed[2] or s.crack != 2 or s.flood.depth(1) < 0.05:
+			await physics_frame
+		print("CLIENT received rupture and both levels")
+		for value in [6, 1, 4, 5]:
+			game.ui.dispatch.ordered.emit(value)
+			await create_timer(0.18).timeout
+		while s.grid.source != 1 or s.flood.drained < 2:
+			await physics_frame
+		if absf(s.balance_error()) > 1e-5:
+			printerr("FAIL incident balance")
+		print("CLIENT reserve drainage replicated")
+		game.active = false
+		game.multiplayer.multiplayer_peer.disconnect_peer(1)
+		await process_frame

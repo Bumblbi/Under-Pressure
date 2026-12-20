@@ -62,19 +62,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # Called once per physics tick on the host, including offline play.
-func simulate(delta: float, move: Vector2, look: Vector2, sprint: bool, crouch: bool, jump: bool) -> void:
+func simulate(delta: float, move: Vector2, look: Vector2, sprint: bool, crouch: bool, jump: bool, depth := 0.0) -> void:
 	set_look(look)
 	if crouch or (crouched and _can_stand()):
 		_set_stance(crouch)
 
 	var speed := CROUCH_SPEED if crouched else (RUN_SPEED if sprint else WALK_SPEED)
+	var wading := clampf((depth - position.y) / 0.26, 0.0, 1.0)
+	speed *= 1.0 - 0.65 * wading
 	var wish := transform.basis * Vector3(move.x, 0.0, move.y).limit_length() * speed
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	flat = flat.move_toward(wish, (34.0 if is_on_floor() else 10.0) * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
 	if is_on_floor():
-		velocity.y = JUMP_SPEED if jump and not crouched else 0.0
+		velocity.y = JUMP_SPEED * (1.0 - 0.55 * wading) if jump and not crouched else 0.0
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()

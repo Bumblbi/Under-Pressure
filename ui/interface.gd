@@ -14,6 +14,8 @@ const MODES := {"solo": "ОДИН ИГРОК", "host": "ХОСТ", "join": "КЛ
 var overlay := Control.new()
 var message := Label.new()
 var hud := Control.new()
+var dispatch := preload("res://ui/dispatch.gd").new()
+var _alarm := Label.new()
 var panel := preload("res://ui/water_panel.gd").new()
 var _diagnostics := false
 var _menu := VBoxContainer.new()
@@ -77,7 +79,7 @@ func _make_menu() -> void:
 
 	for box in [_menu, _join, _pause]:
 		sheet.add_child(box)
-		box.position = Vector2(0, 288)
+		box.position = Vector2(0, 257)
 		box.size.x = 354
 		box.add_theme_constant_override("separation", 10)
 		box.visible = box == _menu
@@ -85,6 +87,7 @@ func _make_menu() -> void:
 	_button(_menu, "Одиночная игра", func(): start_requested.emit("solo", ""), true)
 	_button(_menu, "Создать сетевую игру", func(): start_requested.emit("host", ""))
 	_button(_menu, "Подключиться", _open_join)
+	_button(_menu, "Учения  /  Цепная авария", func(): start_requested.emit("cascade", ""))
 	_button(_menu, "Выйти из игры", func(): get_tree().quit())
 
 	_caption(_join, "ЛОКАЛЬНАЯ СЕТЬ    /    IP-АДРЕС ХОСТА", Vector2.ZERO, 15, MUTED)
@@ -119,7 +122,7 @@ func _make_hud() -> void:
 	_chip(_pressure, Control.PRESET_TOP_RIGHT, Vector2(-24, 40))
 	_chip(_prompt, Control.PRESET_CENTER, Vector2(0, 56))
 	var help := Label.new()
-	help.text = "WASD  Ходьба     SHIFT  Бег     ПРОБЕЛ  Прыжок     CTRL  Присесть     E  Действие     TAB  Схема     F3  Диагностика     ESC  Меню"
+	help.text = "WASD  Ходьба     SHIFT  Бег     ПРОБЕЛ  Прыжок     CTRL  Присесть     E  Действие     TAB  Схема     F2  Щиты и аварии     F3  Диагностика     ESC  Меню"
 	_chip(help, Control.PRESET_CENTER_BOTTOM, Vector2(0, -38))
 	help.add_theme_font_size_override("font_size", 15)
 	var dot := Panel.new()
@@ -137,8 +140,12 @@ func _make_hud() -> void:
 	circle.set_border_width_all(2)
 	circle.border_color = INK
 	dot.add_theme_stylebox_override("panel", circle)
+	_chip(_alarm, Control.PRESET_CENTER_TOP, Vector2(0, 84))
+	_alarm.add_theme_color_override("font_color", AMBER)
 	panel.hide()
 	hud.add_child(panel)
+	dispatch.hide()
+	hud.add_child(dispatch)
 
 
 func _chip(label: Label, anchor: Control.LayoutPreset, at: Vector2) -> void:
@@ -190,7 +197,7 @@ func _button(box: VBoxContainer, title: String, callback: Callable, primary := f
 	var button := Button.new()
 	button.text = title
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size = Vector2(0, 49)
+	button.custom_minimum_size = Vector2(0, 46)
 	button.add_theme_font_override("font", _bold)
 	button.add_theme_font_size_override("font_size", 20)
 	button.add_theme_stylebox_override("normal", _style(AMBER if primary else Color("123039ef"),
@@ -252,13 +259,20 @@ func _resume() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _playing and not overlay.visible:
+		if event.is_action_pressed("dispatch"):
+			panel.hide()
+			dispatch.visible = not dispatch.visible
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if dispatch.visible else Input.MOUSE_MODE_CAPTURED
+			return
 		if event.is_action_pressed("diagram") or event.is_action_pressed("diagnostics"):
+			dispatch.hide()
 			var debug := event.is_action_pressed("diagnostics")
 			panel.visible = not panel.visible or _diagnostics != debug
 			_diagnostics = debug
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if panel.visible else Input.MOUSE_MODE_CAPTURED
 			return
-		if event.is_action_pressed("ui_cancel") and panel.visible:
+		if event.is_action_pressed("ui_cancel") and (panel.visible or dispatch.visible):
+			dispatch.hide()
 			panel.hide()
 			_resume()
 			return
@@ -274,7 +288,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func update_hud(mode: String, count: int, water: WaterNetwork, prompt: String) -> void:
+func update_hud(mode: String, count: int, systems: StationSystems, prompt: String) -> void:
+	var water := systems.water
+	dispatch.refresh(systems)
+	_alarm.text = dispatch.alert()
+	_alarm.visible = not _alarm.text.is_empty() and not panel.visible and not dispatch.visible
 	_network.text = "07    /    " + MODES[mode] + ("     %d / 4" % count if mode != "solo" else "")
 	var p := water.parts
 	var warning := ""
@@ -290,5 +308,5 @@ func update_hud(mode: String, count: int, water: WaterNetwork, prompt: String) -
 	_pressure.add_theme_color_override("font_color", MINT if warning.is_empty() else AMBER)
 	if panel.visible:
 		panel.refresh(water, _diagnostics)
-	_prompt.visible = not prompt.is_empty()
+	_prompt.visible = not prompt.is_empty() and not dispatch.visible and not panel.visible
 	_prompt.text = "E     " + prompt

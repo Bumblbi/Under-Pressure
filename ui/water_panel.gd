@@ -113,7 +113,7 @@ func _diagram() -> void:
 	for y in range(255, 317, 10):
 		draw_line(Vector2(483, y + 4), Vector2(515, y - 4), FLOW.lerp(WARN, wear), 3, true)
 	_text(499, 345, "Фильтр", 17, TEXT, 0.5)
-	_text(499, 369, "Износ %.1f%%" % (wear * 100), 16, GOLD if wear >= 0.5 else MUTED, 0.5)
+	_text(499, 369, "ЗАСОР" if _parts.filter.blocked else "Износ %.1f%%" % (wear * 100), 16, GOLD if wear >= 0.09 else MUTED, 0.5)
 	_text(585, 256, "%.1f л/с" % _parts.main.flow, 15, MUTED, 0.5)
 
 	draw_rect(Rect2(1, 504, 1178, 65), PANEL)
@@ -151,7 +151,7 @@ func _pipe(key: String, points: PackedVector2Array) -> void:
 
 func _pump(key: String, at: Vector2) -> void:
 	var part = _parts[key]
-	var color := FLOW if part.setting > 0 else GOLD
+	var color := FLOW if part.setting > 0 and not part.blocked else GOLD
 	draw_circle(at, 30, PANEL)
 	draw_circle(at, 30, color, false, 3, true)
 	draw_colored_polygon([at + Vector2(-14, -19), at + Vector2(25, 0), at + Vector2(-14, 19)], color)
@@ -253,9 +253,9 @@ func _table() -> void:
 			_text(columns[i], baseline, fields[i], 15, MUTED if fields[i] == "—" else TEXT, 1, true)
 	draw_line(Vector2(18, 502), Vector2(1162, 502), LINE, 1)
 	var diff: float = _water.balance_error()
-	var titles := ["Время, с", "Начало, л", "Приток, л", "Город, л", "Перелив, л", "Запас, л", "Невязка, л"]
+	var titles := ["Время, с", "Начало, л", "Приток, л", "Город, л", "В зал, л", "Запас, л", "Невязка, л"]
 	var values := [_water.elapsed, _water.initial_volume, _water.supplied, _water.delivered,
-		_water.spilled, _water.stored(), diff]
+		_water.spilled + _water.leaked, _water.stored(), diff]
 	for i in values.size():
 		var x := 22 + 166 * i
 		_text(x, 525, titles[i], 14, MUTED)

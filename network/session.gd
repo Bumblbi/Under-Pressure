@@ -24,6 +24,8 @@ class Command:
 	var use_look := Vector2.ZERO
 	var last_motion := 0
 	var last_action := -150
+	var order := 0
+	var last_order := -1
 
 var commands: Dictionary[int, Command] = {}
 var mode := ""
@@ -140,6 +142,30 @@ func _store_action(id: int, jump: bool, use: bool, look: Vector2, adjust := 0) -
 	elif not cmd.use and adjust != 0:
 		cmd.adjust = adjust
 		cmd.use_look = _bounded(look)
+
+
+# All workers can operate the shared remote panel. Commands carry no state or peer ID.
+func order(value: int) -> void:
+	if mode == "join":
+		_dispatch.rpc_id(SERVER, value)
+	elif mode in ["solo", "host"]:
+		_store_order(local_id, value)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _dispatch(value: int) -> void:
+	if mode == "host":
+		_store_order(multiplayer.get_remote_sender_id(), value)
+
+
+func _store_order(id: int, value: int) -> void:
+	if not commands.has(id) or value <= 0 or value > StationSystems.Order.SERVICE:
+		return
+	var cmd := commands[id]
+	var now := Engine.get_physics_frames()
+	if cmd.order == 0 and now > cmd.last_order:
+		cmd.order = value
+		cmd.last_order = now
 
 
 func publish(workers: Dictionary, water: PackedFloat64Array, item: Transform3D, holder: int) -> void:

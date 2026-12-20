@@ -1,0 +1,28 @@
+class_name FloodZones
+extends RefCounted
+## Pump room z < 0 and entrance z >= 0. Effective sump areas compress game time.
+const LITRES_PER_M := [160.0, 130.0]
+const DRAIN_RATE := 3.5
+var litres := [0.0, 0.0]
+var drained := 0.0
+var transfer := 0.0
+
+
+func depth(zone: int) -> float:
+	return litres[zone] / LITRES_PER_M[zone]
+
+
+func step(dt: float, leak: float, overflow: float, active: Array[bool]) -> void:
+	litres[0] += leak
+	litres[1] += overflow
+	var difference := depth(0) - depth(1)
+	# Never transfer more than would equalise both levels, even on a long tick.
+	var amount := difference * minf(16.0 * dt, 1.0 / (1.0 / LITRES_PER_M[0] + 1.0 / LITRES_PER_M[1]))
+	transfer = amount / dt
+	litres[0] -= amount
+	litres[1] += amount
+	for i in 2:
+		if active[i]:
+			var pumped := minf(litres[i], dt * DRAIN_RATE)
+			litres[i] -= pumped
+			drained += pumped

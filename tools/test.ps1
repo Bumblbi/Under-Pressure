@@ -19,23 +19,28 @@ function Start-Peer([string]$Name, [string[]]$Params) {
     return $process
 }
 
-function Invoke-LanTest([int]$Count) {
+function Invoke-LanTest([int]$Count, [switch]$Incident) {
     $peers = [ordered]@{}
     $extra = @()
     $marker = 'PLAYING host'
+    if ($Count -eq 2 -and $Incident) {
+        $extra = @('--incident')
+        $marker = 'READY FLOODED'
+    }
     if ($Count -eq 4) {
         $extra = @('--crowd')
         $marker = 'READY FOR LATE JOIN'
     }
-    $peers["host-$Count"] = Start-Peer "host-$Count" (@('--host') + $extra)
-    $log = "$run/host-$Count.log"
+    $tag = if ($Incident) { 'incident' } else { "$Count" }
+    $peers["host-$tag"] = Start-Peer "host-$tag" (@('--host') + $extra)
+    $log = "$run/host-$tag.log"
     $deadline = (Get-Date).AddSeconds(12)
     while (!(Test-Path -LiteralPath $log) -or !(Select-String -Quiet -SimpleMatch -Path $log -Pattern $marker)) {
         if ((Get-Date) -gt $deadline) { throw "Host did not start. See $log" }
         Start-Sleep -Milliseconds 100
     }
     for ($i = 1; $i -lt $Count; $i++) {
-        $name = "client-$Count-$i"
+        $name = "client-$tag-$i"
         $peers[$name] = Start-Peer $name (@('--join', '127.0.0.1') + $extra)
     }
     foreach ($entry in $peers.GetEnumerator()) {
@@ -56,11 +61,15 @@ try {
     & $Godot --headless --path . --log-file "$run/water.log" --quit-after 600 --script res://tests/water.gd
     Assert-Log 'water' 'WATER checks=\d+ failed=0'
     if ($LASTEXITCODE -ne 0) { throw 'Water simulation test failed' }
+    & $Godot --headless --path . --log-file "$run/systems.log" --quit-after 600 --script res://tests/systems.gd
+    Assert-Log 'systems' 'SYSTEMS checks=\d+ failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'Systems test failed' }
     & $Godot --headless --path . --log-file "$run/solo.log" --fixed-fps 60 --quit-after 5000 --script res://tests/solo.gd
     Assert-Log 'solo' 'SOLO checks=\d+ failed=0'
     if ($LASTEXITCODE -ne 0) { throw 'Solo test failed' }
     Invoke-LanTest 2
     Invoke-LanTest 4
+    Invoke-LanTest 2 -Incident
     Write-Output "Logs in $run"
 }
 finally {

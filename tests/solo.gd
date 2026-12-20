@@ -205,5 +205,44 @@ func _run() -> void:
 	await _ticks(5)
 	_check(current_scene != null and not current_scene.active and current_scene.ui.overlay.visible,
 		"leave and reload menu")
+	await _exercise()
 	print("SOLO checks=", checks, " failed=", failed)
 	quit(1 if failed else 0)
+
+
+func _exercise() -> void:
+	current_scene.ui._menu.get_child(3).pressed.emit()
+	await _ticks(8)
+	game = current_scene
+	var s: StationSystems = game.systems
+	_check(game.active and s.exercise and s.jammed[2], "exercise menu opens inherited scene")
+	s.step(14.5)
+	var actor: Technician = game.workers[1]
+	actor.position = Vector3(0, 0, -0.5)
+	actor.set_look(Vector2.ZERO)
+	Input.action_press("right")
+	await _ticks(11)
+	Input.action_release("right")
+	_check(actor.velocity.x < 2.5 and actor.velocity.x > 0.5, "wading slows actual character")
+	await _key(KEY_F2)
+	_check(game.ui.dispatch.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED, "open dispatch")
+	await _key(KEY_7)
+	_check(s.crack == 2, "unsafe service blocked from panel")
+	game.session._store_order(1, 999)
+	game.session._store_order(404, 2)
+	_check(game.session.commands[1].order == 0 and not game.session.commands.has(404), "host rejects invalid panel command")
+	for key in [KEY_6, KEY_1, KEY_4, KEY_5]:
+		await _key(key)
+		await _ticks(2)
+	_check(s.grid.source == 1 and s.grid.running[0] and s.grid.running[1] and s.pumps[0].setting == 0,
+		"keyboard stops motors and powers both drains")
+	s.step(16.0)
+	game.ui.dispatch._buttons[6].pressed.emit()
+	await _ticks(2)
+	_check(s.crack == 0 and not s.jammed[2] and s.flood.depth(0) < 0.001, "service button restores drained hall")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	game.ui._pause.get_child(1).pressed.emit()
+	await _ticks(6)
+	_check(not current_scene.exercise and not current_scene.active and current_scene.systems.flood.litres[0] == 0,
+		"exercise leaves to fresh station")

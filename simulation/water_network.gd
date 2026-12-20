@@ -10,6 +10,7 @@ var parts: Dictionary[String, WaterPart] = {}
 var elapsed := 0.0
 var supplied := 0.0
 var delivered := 0.0
+var leaked := 0.0
 var spilled := 0.0
 var initial_volume := 0.0
 var _nodes: Array[WaterPart] = []
@@ -62,6 +63,7 @@ func configure(layout: WaterLayout) -> String:
 	elapsed = 0.0
 	supplied = 0.0
 	delivered = 0.0
+	leaked = 0.0
 	spilled = 0.0
 	for part in parts.values():
 		_topology = hash([_topology, part.spec.signature()])
@@ -95,7 +97,7 @@ func stored() -> float:
 
 
 func balance_error() -> float:
-	return initial_volume + supplied - delivered - spilled - stored()
+	return initial_volume + supplied - delivered - spilled - leaked - stored()
 
 
 func step(delta: float) -> void:
@@ -123,6 +125,10 @@ func _tick(dt: float) -> void:
 	for node in _nodes:
 		node.flow = node.outgoing
 		node.volume = maxf(0.0, node.volume + (node.incoming - node.outgoing) * dt)
+		if node.leak_conductance > 0.0:
+			var loss := minf(node.volume, node.pressure * node.leak_conductance * dt)
+			node.volume -= loss
+			leaked += loss
 		node.overflow = 0.0
 		if node.spec.kind == Kind.TANK and node.volume > node.spec.capacity:
 			var excess := node.volume - node.spec.capacity
@@ -145,7 +151,7 @@ func _refresh() -> void:
 
 ## Only dynamic values travel. Same ordered IDs and configuration on every peer.
 func snapshot() -> PackedFloat64Array:
-	var data := PackedFloat64Array([_topology, elapsed, supplied, delivered, spilled])
+	var data := PackedFloat64Array([_topology, elapsed, supplied, delivered, spilled, leaked])
 	for node in _nodes:
 		data.append(node.volume)
 		data.append(node.flow)
@@ -166,7 +172,8 @@ func apply_snapshot(data: PackedFloat64Array) -> bool:
 	supplied = data[2]
 	delivered = data[3]
 	spilled = data[4]
-	var i := 5
+	leaked = data[5]
+	var i := 6
 	for node in _nodes:
 		node.volume = data[i]
 		node.flow = data[i + 1]

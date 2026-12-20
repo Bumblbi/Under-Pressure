@@ -57,8 +57,8 @@ func display_state(water: WaterNetwork) -> void:
 		var bar: float = water.parts[GAUGES[id]].pressure
 		dial.hand.rotation.z = _angle(bar)
 		dial.wheel.rotation.z = -part.setting * 0.8 * PI
-		dial.value.text = "%d %%" % roundi(part.setting * 100)
-		dial.value.modulate = MINT if part.setting > 0 else GOLD
+		dial.value.text = "ОТКЛ." if part.blocked else "%d %%" % roundi(part.setting * 100)
+		dial.value.modulate = MINT if part.setting > 0 and not part.blocked else GOLD
 		dial.flow = part.flow
 		dial.arrows.visible = absf(dial.flow) >= 0.01
 		dial.arrows.text = "▲" if dial.flow > 0 else "▼"
@@ -71,8 +71,8 @@ func display_state(water: WaterNetwork) -> void:
 	_tank_text.text = "ПЕРЕЛИВ" if tank.overflow > 0 else "%d %%" % roundi(level * 100)
 	_tank_text.modulate = GOLD if tank.overflow > 0 else MINT
 	var wear: float = water.parts["filter"].wear
-	_filter_text.text = "ИЗНОС  %d %%" % roundi(wear * 100)
-	_filter_text.modulate = GOLD if wear >= 0.7 else MINT
+	_filter_text.text = "ЗАСОР" if water.parts.filter.blocked else "ЗАГР.  %d %%" % roundi(wear * 100 / StationSystems.FILTER_LIMIT)
+	_filter_text.modulate = GOLD if wear >= 0.09 else MINT
 
 
 func _process(delta: float) -> void:

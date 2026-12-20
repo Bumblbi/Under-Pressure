@@ -7,6 +7,8 @@ const Kind := WaterSpec.Kind
 var spec: WaterSpec
 var inlet: WaterPart
 var outlet: WaterPart
+var blocked := false
+var leak_conductance := 0.0
 var volume := 0.0
 var pressure := 0.0
 var flow := 0.0
@@ -41,6 +43,9 @@ func update_parameters(time: float) -> void:
 
 
 func request() -> void:
+	if blocked:
+		flow = 0.0
+		return
 	var p_in := inlet.pressure if inlet else 0.0
 	var p_out := outlet.pressure if outlet else 0.0
 	var rate := spec.requested_flow(p_in, p_out, setting, wear, demand, resistance)
@@ -53,6 +58,8 @@ func request() -> void:
 
 
 func transfer(dt: float) -> void:
+	if blocked:
+		return
 	var donor := inlet if flow >= 0.0 else outlet
 	if donor and donor.requested_out * dt > donor.volume:
 		flow *= donor.volume / (donor.requested_out * dt)
