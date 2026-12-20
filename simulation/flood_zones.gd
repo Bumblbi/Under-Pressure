@@ -1,6 +1,8 @@
 class_name FloodZones
 extends RefCounted
 ## Pump room z < 0 and entrance z >= 0. Effective sump areas compress game time.
+const FLANGE := Vector3(-4.24, 4.12, -4.7)
+const IMPACT := Vector3(-3.5, 0, -1.2)
 const LITRES_PER_M := [160.0, 130.0]
 const TRANSFER_PER_M := 48.0
 const DRAIN_RATE := 3.5

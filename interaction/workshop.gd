@@ -339,7 +339,7 @@ func pack_state() -> PackedInt32Array:
 	return data
 
 
-func receive(poses: PackedFloat32Array, data: PackedInt32Array) -> bool:
+func receive(poses: PackedFloat32Array, data: PackedInt32Array, new_round := false) -> bool:
 	if poses.size() != items.size() * 7 or data.size() != items.size() * 2 + 6:
 		return false
 	cabinet = bool(data[0])
@@ -356,7 +356,7 @@ func receive(poses: PackedFloat32Array, data: PackedInt32Array) -> bool:
 		var flags := data[7 + i * 2]
 		body.holder = data[6 + i * 2]
 		var moved := body.stowed != bool(flags & 1)
-		if moved or not _received:
+		if moved or not _received or new_round:
 			body.store_part(bool(flags & 1), true)
 			body.global_transform = _goals[i]
 		body.target.enabled = not body.stowed and not body.holder
@@ -364,3 +364,25 @@ func receive(poses: PackedFloat32Array, data: PackedInt32Array) -> bool:
 		body.powered = bool(flags & 4)
 	_received = true
 	return true
+
+
+## Authority only. On the host, _goals retains the original placement of every item.
+func reset_shift(station: StationSystems) -> void:
+	systems = station
+	_claimants.clear()
+	pipe = SLOT_PIPE
+	fuse = SLOT_FUSE
+	gate = false
+	cabinet = false
+	cover = false
+	pressed = 0
+	_button_time = 0.0
+	for i in items.size():
+		var body := items[i]
+		body.store_part(true)
+		body.damaged = false
+		body.powered = false
+		body.global_transform = _goals[i]
+		body.store_part(i >= SLOT_PIPE)
+		body.sleeping = false
+	bay.display(systems, false, false, false, true, 0, 1.0)

@@ -12,11 +12,30 @@ function Assert-Log([string]$Name, [string]$Marker) {
     Write-Output "PASS $Name"
 }
 
-function Start-Peer([string]$Name, [string[]]$Params) {
+function Start-Peer([string]$Name, [string[]]$Params, [string]$Script = 'lan') {
     $arguments = @('--headless', '--path', '.', '--log-file', "$run/$Name.log",
-        '--script', 'res://tests/lan.gd', '--', '--loopback', '--port', "$Port") + $Params
+        '--script', "res://tests/$Script.gd", '--', '--loopback', '--port', "$Port") + $Params
     $process = Start-Process -FilePath $Godot -ArgumentList $arguments -WindowStyle Hidden -PassThru
     return $process
+}
+
+function Invoke-ShiftTest {
+    $hostPeer = Start-Peer 'shift-host' @('--host','--shift','0') 'shift_net'
+    $deadline = (Get-Date).AddSeconds(15)
+    while (!(Test-Path "$run/shift-host.log") -or !(Select-String -Quiet -SimpleMatch -Path "$run/shift-host.log" -Pattern 'SHIFT READY')) {
+        if ($hostPeer.HasExited -or (Get-Date) -gt $deadline) { throw 'Shift host failed' }
+        Start-Sleep -Milliseconds 100
+    }
+    $client = Start-Peer 'shift-client' @('--join','127.0.0.1') 'shift_net'
+    foreach ($peer in @($hostPeer,$client)) {
+        if (!$peer.WaitForExit(65000) -or $peer.ExitCode -ne 0) { throw "Shift peer failed. See $run" }
+    }
+    $results = foreach ($name in 'shift-host','shift-client') {
+        (Select-String -Path "$run/$name.log" -Pattern '^RESULT ').Line
+    }
+    Assert-Log 'shift-host' 'SHIFT NET PASS host'
+    Assert-Log 'shift-client' 'SHIFT NET PASS join'
+    if ($results.Count -ne 2 -or $results[0] -ne $results[1]) { throw 'Shift results differ' }
 }
 
 function Invoke-LanTest([int]$Count, [switch]$Incident, [switch]$Crew, [switch]$Portable) {
@@ -90,6 +109,13 @@ try {
     & $Godot --headless --path . --log-file "$run/collisions.log" --fixed-fps 60 --quit-after 6000 --script res://tests/collisions.gd
     Assert-Log 'collisions' 'COLLISION checks=\d+ failed=0'
     if ($LASTEXITCODE -ne 0) { throw 'Collision test failed' }
+    & $Godot --headless --path . --log-file "$run/shift-scene.log" --fixed-fps 60 --quit-after 15000 --script res://tests/shift_scene.gd
+    Assert-Log 'shift-scene' 'SHIFT SCENE checks=\d+ failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'Shift scene failed' }
+    & $Godot --headless --path . --log-file "$run/balance.log" --script res://tests/shift_balance.gd
+    Assert-Log 'balance' 'BALANCE failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'Balance failed' }
+    Invoke-ShiftTest
     Invoke-LanTest 2
     Invoke-LanTest 4
     Invoke-LanTest 2 -Incident

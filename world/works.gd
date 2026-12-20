@@ -230,7 +230,7 @@ func _furniture() -> void:
 		_frame(self, Vector3(-7.36, DECK, z*2), [0.17, 0.9], 0.94, 1.0, true)
 
 
-func display(s: StationSystems, delta: float) -> void:
+func display(s: StationSystems, delta: float, shift: WorkShift = null) -> void:
 	for i in 2:
 		if not s.pumps[i].blocked:
 			rotors[i].rotation.z -= delta * s.pumps[i].setting * 5
@@ -243,4 +243,10 @@ func display(s: StationSystems, delta: float) -> void:
 	signal_light.albedo_color = Art.RED if alarm else Art.MINT
 	signal_light.emission = signal_light.albedo_color
 	readout.text = "А  %d%%    /    Б  %d%%     •     %.2f БАР" % [100*s.pumps[0].setting, 100*s.pumps[1].setting, s.water.parts.g_header.pressure]
+	if shift and shift.phase == WorkShift.Phase.RUN:
+		var served := shift.district_percent()
+		readout.pixel_size = 0.0027
+		readout.text += "\nЗАЯВКА   •   СЕВЕР %d%%   /   ЮГ %d%%" % [served.x, served.y]
+	else:
+		readout.pixel_size = 0.21/56
 	power.text = "%s    %.1f кВт    /    %s" % ["СЕТЬ" if s.grid.source == 0 else "РЕЗЕРВ", s.grid.load_kw, "ОТСЕЧКА" if s.grid.tripped[s.grid.source] else "В РАБОТЕ"]

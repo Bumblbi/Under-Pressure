@@ -2,6 +2,7 @@ class_name StationUI
 extends CanvasLayer
 
 signal start_requested(kind: String, address: String)
+signal restart_requested
 signal leave_requested
 
 const AMBER := Color("ffbc39")
@@ -11,6 +12,11 @@ const INK := Color("091e23")
 const MUTED := Color("b1cdc9")
 const MODES := {"solo": "ОДИН ИГРОК", "host": "ХОСТ", "join": "КЛИЕНТ"}
 
+var scenario := OptionButton.new()
+var _shift_bar := Label.new()
+var report := VBoxContainer.new()
+var _result := Label.new()
+var _again: Button
 var overlay := Control.new()
 var message := Label.new()
 var hud := Control.new()
@@ -40,7 +46,7 @@ func _ready() -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_make_menu()
 	_make_hud()
-	_menu.get_child(0).grab_focus()
+	_menu.get_child(1).grab_focus()
 
 
 func _make_menu() -> void:
@@ -79,11 +85,20 @@ func _make_menu() -> void:
 
 	for box in [_menu, _join, _pause]:
 		sheet.add_child(box)
-		box.position = Vector2(0, 257)
-		box.size.x = 354
-		box.add_theme_constant_override("separation", 10)
+		box.position = Vector2(0, 245)
+		box.size.x = 400
+		box.add_theme_constant_override("separation", 6)
 		box.visible = box == _menu
 
+	for profile in WorkShift.RULES.data.profiles:
+		scenario.add_item("%s   /   %d мин" % [profile.name,profile.minutes])
+	scenario.add_item("Свободный режим   /   без таймера")
+	scenario.custom_minimum_size.y = 42
+	scenario.add_theme_font_override("font", _bold)
+	scenario.add_theme_font_size_override("font_size", 17)
+	scenario.add_theme_color_override("font_color", MINT)
+	scenario.add_theme_stylebox_override("normal", _style(INK, MINT))
+	_menu.add_child(scenario)
 	_button(_menu, "Одиночная игра", func(): start_requested.emit("solo", ""), true)
 	_button(_menu, "Создать сетевую игру", func(): start_requested.emit("host", ""))
 	_button(_menu, "Подключиться", _open_join)
@@ -105,8 +120,24 @@ func _make_menu() -> void:
 	_button(_pause, "В главное меню", func(): leave_requested.emit())
 	_caption(_pause, "Смена продолжается", Vector2.ZERO, 17, MUTED)
 
+	sheet.add_child(report)
+	report.position = Vector2(0, 252)
+	report.size.x = 400
+	report.add_theme_constant_override("separation", 8)
+	report.hide()
+	report.add_child(_result)
+	_result.add_theme_font_override("font", _bold)
+	_result.add_theme_font_size_override("font_size", 20)
+	_result.add_theme_color_override("font_color", IVORY)
+	var card := _style(Color("071c21ee"), MINT)
+	card.content_margin_top = 12
+	card.content_margin_bottom = 12
+	_result.add_theme_stylebox_override("normal", card)
+	_button(report, "Ещё смена", func(): restart_requested.emit(), true)
+	_again = report.get_child(1)
+	_button(report, "В главное меню", func(): leave_requested.emit())
 	sheet.add_child(message)
-	message.position = Vector2(0, 536)
+	message.position = Vector2(0, 557)
 	message.add_theme_color_override("font_color", AMBER)
 	message.add_theme_font_size_override("font_size", 18)
 	var version: String = ProjectSettings.get_setting("application/config/version")
@@ -142,6 +173,9 @@ func _make_hud() -> void:
 	dot.add_theme_stylebox_override("panel", circle)
 	_chip(_alarm, Control.PRESET_CENTER_TOP, Vector2(0, 84))
 	_alarm.add_theme_color_override("font_color", AMBER)
+	_chip(_shift_bar, Control.PRESET_CENTER_BOTTOM, Vector2(0,-91))
+	_shift_bar.hide()
+	_shift_bar.add_theme_font_size_override("font_size",16)
 	panel.hide()
 	hud.add_child(panel)
 	dispatch.hide()
@@ -231,7 +265,7 @@ func _back() -> void:
 	_join.hide()
 	_menu.show()
 	message.text = ""
-	_menu.get_child(2).grab_focus()
+	_menu.get_child(3).grab_focus()
 
 
 func connecting() -> void:
@@ -242,6 +276,9 @@ func connecting() -> void:
 
 
 func enter_session() -> void:
+	report.hide()
+	panel.hide()
+	dispatch.hide()
 	_playing = true
 	_pending = false
 	message.text = ""
@@ -258,6 +295,8 @@ func _resume() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if report.visible:
+		return
 	if _playing and not overlay.visible:
 		if event.is_action_pressed("dispatch"):
 			panel.hide()
@@ -310,3 +349,33 @@ func update_hud(mode: String, count: int, systems: StationSystems, prompt: Strin
 		panel.refresh(water, _diagnostics, dispatch.portable_reading() if _diagnostics else "")
 	_prompt.visible = not prompt.is_empty() and not dispatch.visible and not panel.visible
 	_prompt.text = prompt
+
+
+func shift_status(shift: WorkShift, hint: String, client: bool) -> void:
+	if shift.phase == WorkShift.Phase.DONE:
+		if report.visible:
+			return
+		hud.hide()
+		_pause.hide()
+		overlay.show()
+		report.show()
+		_again.visible = not client
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_result.text = "%s     /     %d из 100\n%s\n\nЗаявки     %d из %d   ·   %.0f %%\nДоставлено     %.1f л\nАварии     %d      Ремонты     %d\nПростой     %02d:%02d" % [
+			shift.verdict(), roundi(shift.score()*100), shift.profile.name, shift.completed, shift.orders,
+			100*shift.fulfilment(), shift.litres, shift.incidents, shift.repairs, roundi(shift.downtime)/60, roundi(shift.downtime)%60]
+		if client:
+			_result.text += "\nНовый запуск у хоста"
+		report.get_child(2 if client else 1).grab_focus()
+		return
+	_shift_bar.visible = not panel.visible and not dispatch.visible
+	if shift.phase == WorkShift.Phase.PREP:
+		_shift_bar.text = "ПОДГОТОВКА     /     %s     •     Цель за минуту — от %d %% в каждом районе" % [shift.profile.name,roundi(100*shift.rules.quota)]
+	else:
+		var t := ceili(shift.duration-shift.elapsed)
+		var line := shift.radio if shift.notice > 0 else shift.title
+		var count := "Заявка %d" % (shift.orders+1) if not shift.orders else "Зачтено %d из %d" % [shift.completed,shift.orders]
+		_shift_bar.text = "%02d:%02d     /     %s     •     %s     /     ещё %d с" % [t/60,t%60,count,line,ceili(shift.due-shift.elapsed)]
+		if hint and shift.notice <= 0:
+			_shift_bar.text += "\n" + hint
+	_shift_bar.add_theme_color_override("font_color",AMBER if shift.notice > 0 else MINT)

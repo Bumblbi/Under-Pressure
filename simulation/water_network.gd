@@ -121,6 +121,7 @@ func _tick(dt: float) -> void:
 		if link.spec.kind == Kind.SOURCE:
 			supplied += link.flow * dt
 		elif link.spec.kind == Kind.CONSUMER:
+			link.delivered += link.flow * dt
 			delivered += link.flow * dt
 	for node in _nodes:
 		node.flow = node.outgoing

@@ -26,8 +26,8 @@ func _ready() -> void:
 	line.radial_segments = 12
 	line.rings = 14
 	_jet.mesh = line
-	var flange := Vector3(-4.24, 4.12, -4.7)
-	var impact := Vector3(-3.5, 0, -1.2)
+	var flange := FloodZones.FLANGE
+	var impact := FloodZones.IMPACT
 	_jet.position = (flange + impact) * 0.5
 	_jet.basis = Basis(Quaternion(Vector3.UP, impact.direction_to(flange)))
 	line.height = flange.distance_to(impact)

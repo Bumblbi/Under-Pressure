@@ -5,7 +5,7 @@ extends Node
 signal arrived(id: int)
 signal departed(id: int)
 signal failed(reason: String)
-signal received(workers: Dictionary, water: PackedFloat64Array, poses: PackedFloat32Array, props: PackedInt32Array)
+signal received(workers: Dictionary, water: PackedFloat64Array, poses: PackedFloat32Array, props: PackedInt32Array, shift: Array)
 
 const PORT := 28707
 const CAPACITY := 4
@@ -175,10 +175,10 @@ func _store_order(id: int, value: int) -> void:
 		cmd.last_order = now
 
 
-func publish(workers: Dictionary, water: PackedFloat64Array, poses: PackedFloat32Array, props: PackedInt32Array) -> void:
+func publish(workers: Dictionary, water: PackedFloat64Array, poses: PackedFloat32Array, props: PackedInt32Array, shift: Array) -> void:
 	if mode == "host" and commands.size() > 1:
 		# Compress one atomic frame, including users, station and every loose body.
-		var frame := var_to_bytes([workers, water, poses, props])
+		var frame := var_to_bytes([workers, water, poses, props, shift])
 		_snapshot.rpc(frame.compress(FileAccess.COMPRESSION_ZSTD), frame.size())
 
 
@@ -187,6 +187,7 @@ func _snapshot(packet: PackedByteArray, size: int) -> void:
 	if mode != "join" or size <= 0 or size > 32768:
 		return
 	var frame: Variant = bytes_to_var(packet.decompress(size, FileAccess.COMPRESSION_ZSTD))
-	if frame is Array and frame.size() == 4 and frame[0] is Dictionary and frame[0].has(local_id) \
-			and frame[1] is PackedFloat64Array and frame[2] is PackedFloat32Array and frame[3] is PackedInt32Array:
-		received.emit(frame[0], frame[1], frame[2], frame[3])
+	if frame is Array and frame.size() == 5 and frame[0] is Dictionary and frame[0].has(local_id) \
+			and frame[1] is PackedFloat64Array and frame[2] is PackedFloat32Array and frame[3] is PackedInt32Array \
+			and frame[4] is Array:
+		received.emit(frame[0], frame[1], frame[2], frame[3], frame[4])

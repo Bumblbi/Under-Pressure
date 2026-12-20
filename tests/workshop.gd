@@ -57,6 +57,8 @@ func _pickup(index: int) -> void:
 	var body := shop.items[index]
 	var goal := body.global_position
 	await _walk(Vector3(goal.x, 0, goal.z - 1.86), goal)
+	var sight := InteractionTarget.in_sight(actor, shop.held(1))
+	print("AIM expected=", body.name," target=",sight.get_parent().name if sight else "none"," at=",body.global_position)
 	await _tap()
 	_check(shop.held(1) == body, "pick up %s %d" % [body.kind, index])
 
@@ -81,6 +83,8 @@ func _run() -> void:
 	shop = game.workshop
 	bay = shop.bay
 	actor = game.workers[1]
+	# The test sets its own look. Ignore physical mouse input during graphical replay.
+	actor.set_process_unhandled_input(false)
 	s = game.systems
 	await _ticks(45)
 	s.step(15)

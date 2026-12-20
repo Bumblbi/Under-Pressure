@@ -85,6 +85,7 @@ func _run() -> void:
 			and ui.overlay.get_global_rect().encloses(ui.message.get_global_rect()), "menu %s" % extent)
 	_check(InputMap.action_get_events("sprint")[0].physical_keycode == KEY_SHIFT
 		and InputMap.action_get_events("crouch")[0].physical_keycode == KEY_CTRL, "physical bindings")
+	ui.scenario.select(ui.scenario.item_count-1)
 	await _key(KEY_ENTER)
 	await _ticks(6)
 	_check(game.active and game.session.mode == "solo" and ui.hud.visible, "enter solo from menu")
@@ -211,7 +212,7 @@ func _run() -> void:
 
 
 func _exercise() -> void:
-	current_scene.ui._menu.get_child(3).pressed.emit()
+	current_scene.ui._menu.get_child(4).pressed.emit()
 	await _ticks(8)
 	game = current_scene
 	var s: StationSystems = game.systems

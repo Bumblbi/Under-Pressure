@@ -15,6 +15,8 @@ var flow := 0.0
 var setting := 0.0
 var wear := 0.0
 var overflow := 0.0
+var delivered := 0.0
+var order_rate := -1.0
 var demand := 0.0
 var resistance := 0.0
 var conductance_sum := 0.0
@@ -36,7 +38,7 @@ func storage_per_bar() -> float:
 
 func update_parameters(time: float) -> void:
 	if spec.kind == Kind.CONSUMER:
-		demand = spec.demand * (1.0 + spec.amplitude * sin(TAU * time / spec.period + spec.phase))
+		demand = order_rate if order_rate >= 0 else spec.demand * (1.0 + spec.amplitude * sin(TAU * time / spec.period + spec.phase))
 	resistance = spec.resistance * (1.0 + wear * (5.0 if spec.kind == Kind.FILTER else 0.75))
 	if spec.kind == Kind.VALVE:
 		resistance /= maxf(setting * setting, 0.0001)

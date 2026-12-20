@@ -19,6 +19,7 @@ const MOUSE_SENSITIVITY := 0.0022
 
 var crouched := false
 var carrying := false
+var jet_cooldown := 0.0
 var _local := false
 var _has_snapshot := false
 var _target := Vector3.ZERO
@@ -62,7 +63,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # Called once per physics tick on the host, including offline play.
-func simulate(delta: float, move: Vector2, look: Vector2, sprint: bool, crouch: bool, jump: bool, immersion := 0.0) -> void:
+func simulate(delta: float, move: Vector2, look: Vector2, sprint: bool, crouch: bool, jump: bool, immersion := 0.0, slippery := false) -> void:
 	set_look(look)
 	if crouch or (crouched and _can_stand()):
 		_set_stance(crouch)
@@ -72,7 +73,8 @@ func simulate(delta: float, move: Vector2, look: Vector2, sprint: bool, crouch: 
 	speed *= 1.0 - 0.65 * wading
 	var wish := transform.basis * Vector3(move.x, 0.0, move.y).limit_length() * speed
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	flat = flat.move_toward(wish, (34.0 if is_on_floor() else 10.0) * delta)
+	var traction := 4.0 if slippery and immersion >= 0.025 and immersion < 0.18 else 34.0
+	flat = flat.move_toward(wish, (traction if is_on_floor() else 10.0) * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
 	if is_on_floor():
