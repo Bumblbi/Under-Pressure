@@ -248,7 +248,7 @@ func _crew() -> void:
 	print("CREW contested cabinet opened once")
 	if host:
 		game.workers[1].position = Vector3(6.54, 0, 5.25)
-		game.workers[remote].position = Vector3(3.09, 0, 5.25)
+		game.workers[remote].position = Vector3(shop.items[6].position.x, 0, 5.25)
 	while local.position.x < 2.9:
 		await physics_frame
 	await create_timer(0.35).timeout
@@ -261,9 +261,10 @@ func _crew() -> void:
 	var socket: Vector3 = shop.bay.targets["section"].get_parent().global_position
 	if host:
 		await create_timer(0.4).timeout
+		var start_x: float = game.workers[remote].position.x
 		for i in 150:
 			game.workers[1].position.x = lerpf(6.54, -2.44, (i + 1) / 150.0)
-			game.workers[remote].position.x = lerpf(3.09, -3.55, (i + 1) / 150.0)
+			game.workers[remote].position.x = lerpf(start_x, -3.55, (i + 1) / 150.0)
 			await physics_frame
 		_aim(local, socket)
 		await create_timer(0.25).timeout

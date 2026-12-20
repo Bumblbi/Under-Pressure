@@ -36,8 +36,9 @@ func setup(view: ServiceBay, station: StationSystems, case: CarryBody) -> void:
 		body.name = "Part%d" % (i + 1)
 		bay.get_parent().add_child(body)
 		items.append(body)
-		body.global_position = bay.to_global(Vector3(bay.stock_x(i), 1.24, 0.4))
-		if i >= 9:
+		if i < ServiceBay.STOCK.size():
+			body.global_position = bay.to_global(Vector3(bay.stock_x(i), 1.24, 0.4))
+		else:
 			body.store_part(true)
 	for body in items:
 		_goals.append(body.global_transform)
@@ -181,7 +182,7 @@ func act(id: int, actor: Technician, adjust: int, hand: int) -> String:
 		cabinet = not cabinet
 		return ""
 	if key == "door":
-		if gate and not _clear_door():
+		if not _clear_door():
 			return "Проход занят"
 		gate = not gate
 		return ""
@@ -199,11 +200,17 @@ func act(id: int, actor: Technician, adjust: int, hand: int) -> String:
 
 
 func _clear_door() -> bool:
+	# Swept bounds over 1.54 m of travel. Only the handle projects beyond the leaf.
+	return _free_path(Vector3(6.58, 1.19, 1.48), Vector3(3.12, 2.38, 0.16)) \
+		and _free_path(Vector3(6.02, 1.09, 1.48), Vector3(1.625, 0.45, 0.36))
+
+
+func _free_path(center: Vector3, size: Vector3) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var volume := BoxShape3D.new()
-	volume.size = Vector3(3.04, 2.35, 0.22)
+	volume.size = size
 	query.shape = volume
-	query.transform = Transform3D(bay.global_basis, bay.to_global(Vector3(6.56, 1.2, 1.48)))
+	query.transform = Transform3D(bay.global_basis, bay.to_global(center))
 	query.collision_mask = 6
 	return bay.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
@@ -269,6 +276,7 @@ func _service(key: String, tool: String, body: CarryBody, id: int) -> String:
 
 func _extract(index: int, actor_id: int, key: String) -> void:
 	var part := items[index]
+	part.global_basis = bay.global_basis
 	part.global_position = bay.targets[key].get_parent().global_position + bay.global_basis.z * 0.88
 	part.store_part(false)
 	part.sleeping = false

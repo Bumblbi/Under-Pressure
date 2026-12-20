@@ -109,21 +109,26 @@ func _identification() -> void:
 
 func _pump(side: int) -> void:
 	var x := 3.1 * side
-	var footing := Vector3(x, 0.15, -4.7)
-	_solid(footing, Vector3(2.4, 0.3, 2.72))
-	_solid(Vector3(x, 1.34, -4.7), Vector3(2, 2, 2.4))
+	_solid(Vector3(x, 0.1875, -4.7), Vector3(2.34, 0.375, 2.66))
+	for offset in [-0.54, 0.54]:
+		_solid(Vector3(x+offset, 0.56, -4.7), Vector3(0.31, 0.52, 1.85))
+	Solid.cylinder($FloorAndFixtures, Vector3(x, 1.36, -4.7), 0.98, 2.02, Vector3.BACK)
+	Solid.cylinder($FloorAndFixtures, Vector3(x, 1.36, -3.61), 0.86, 0.16, Vector3.BACK)
+	Solid.cylinder($FloorAndFixtures, Vector3(x, 1.36, -3.48), 0.56, 0.14, Vector3.BACK)
 	_pipe(Vector3(x, 1.36, -7.3), 0.38, 3.4, Vector3.BACK, TEAL)
-	_solid(Vector3(x, 1.36, -7.3), Vector3(0.76, 0.76, 3.4))
+	Solid.cylinder($FloorAndFixtures, Vector3(x, 1.36, -7.3), 0.38, 3.4, Vector3.BACK)
 	_pipe(Vector3(x, 2.75, -4.7), 0.36, 1.5, Vector3.UP, TEAL)
-	_solid(Vector3(x, 2.95, -4.7), Vector3(0.8, 1.38, 0.8))
+	Solid.cylinder($FloorAndFixtures, Vector3(x, 2.95, -4.7), 0.39, 1.38)
+	Solid.cylinder($FloorAndFixtures, Vector3(x + side*0.23, 4.0, -4.7), 0.35, 1.06, Vector3(side, 1, 0))
 	_flange(Vector3(x, 2.84, -4.7), Vector3.UP)
 	_pipe(Vector3(5.925 * side, 4.25, -4.7), 0.36, 4.15, Vector3.RIGHT, TEAL)
-	_solid(Vector3(5.55 * side, 4.25, -4.7), Vector3(4.9, 0.76, 0.76))
+	Solid.cylinder($FloorAndFixtures, Vector3(5.925*side, 4.25, -4.7), 0.36, 4.15, Vector3.RIGHT)
 	for joint in [4.24, 6.9]:
 		_flange(Vector3(joint * side, 4.25, -4.7), Vector3.RIGHT)
 
 
 func _flange(at: Vector3, axis: Vector3) -> void:
+	Solid.cylinder($FloorAndFixtures, at, 0.5, 0.23, axis)
 	_pipe(at, 0.43, 0.26, axis, IRON)
 	for s in [-1, 1]:
 		_pipe(at + axis * s * 0.08, 0.5, 0.1, axis, PETROL)
@@ -136,7 +141,7 @@ func _flange(at: Vector3, axis: Vector3) -> void:
 func _service_pipe(side: int, clearance: float) -> void:
 	var at := Vector3(side * 5.3, clearance + 0.2, 1.2)
 	_pipe(at, 0.2, 3.2, Vector3.RIGHT, AMBER)
-	_solid(at, Vector3(3.2, 0.4, 0.4))
+	Solid.cylinder($FloorAndFixtures, at, 0.2, 3.2, Vector3.RIGHT)
 	for direction in [-1, 1]:
 		var post: Vector3 = at + Vector3.RIGHT * 1.49 * direction
 		post.y = (at.y + 0.29) / 2
@@ -147,6 +152,7 @@ func _service_pipe(side: int, clearance: float) -> void:
 		for dx in [0.84, 1.08]:
 			_pipe(at + Vector3.RIGHT * dx * direction, 0.201, 0.12, Vector3.RIGHT, IRON)
 	var plate := at + Vector3.BACK * 0.2
+	_solid(plate, Vector3(1.25, 0.31, 0.05))
 	_box(plate, Vector3(1.25, 0.31, 0.05), IRON)
 	_label("1,25 м" if side < 0 else "0,44 м", plate + Vector3.BACK * 0.03, 0.0026, AMBER)
 

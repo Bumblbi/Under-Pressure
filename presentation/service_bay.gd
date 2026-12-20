@@ -15,6 +15,7 @@ var shutter: StaticBody3D
 var door: StaticBody3D
 var panel: Node3D
 var sleeve: MeshInstance3D
+var section_shape: CollisionShape3D
 var band: MeshInstance3D
 var cartridge: MeshInstance3D
 var fault: MeshInstance3D
@@ -66,7 +67,9 @@ func _bench() -> void:
 
 
 func stock_x(i: int) -> float:
-	return -6.54 + 0.69 * i
+	# Slot order is visual only. Keep the network item IDs stable.
+	const POSITIONS := [0, 4, 1, 5, 6, 2, 3, 7, 8]
+	return -6.54 + 0.69 * POSITIONS[i]
 
 
 func _board() -> void:
@@ -112,10 +115,13 @@ func _pipeline() -> void:
 		var pipe := Node3D.new()
 		mount.add_child(pipe)
 		pipe.position = Vector3(0.71 * side, 0.04, 0.495)
+		Solid.cylinder(mount, pipe.position, 0.17, 0.54, Vector3.RIGHT)
+		Solid.cylinder(mount, pipe.position - Vector3.RIGHT * 0.22 * side, 0.23, 0.085, Vector3.RIGHT)
 		Art.horizontal(pipe, 0, 0.54, 0.34, Art.TEAL)
 		Art.horizontal(pipe, -0.22 * side, 0.085, 0.46, Art.STEEL)
 	sleeve = Art.box(mount, Vector3(0, 0.04, 0.495), Vector3(0.31, 0.91, 0.31), Art.TEAL, true)
 	sleeve.rotation.z = PI / 2
+	section_shape = Solid.cylinder(mount, sleeve.position, 0.155, 0.91, Vector3.RIGHT)
 	band = Art.box(mount, Vector3(0, 0.04, 0.495), Vector3(0.38, 0.26, 0.38), Art.GOLD, true)
 	band.rotation.z = PI / 2
 	fault = Art.box(mount, Vector3(0, 0.04, 0.65), Vector3(0.081, 0.32, 0.04), Art.RED)
@@ -129,6 +135,7 @@ func _gate() -> void:
 	Art.label(self, Vector3(5.81, 2.55, 1.42), "04   /   СЛУЖЕБНАЯ", 0.116)
 	door = _body(Vector3(5.81, 1.19, 1.48), Vector3(1.58, 2.38, 0.16), Color.TRANSPARENT, "door")
 	Art.module(door, "door")
+	Solid.box(door, Vector3(-0.56, -0.1, 0), Vector3(0.085, 0.45, 0.36))
 
 
 func display(s: StationSystems, open: bool, gate: bool, cover: bool, fuse_present: bool,
@@ -141,6 +148,7 @@ func display(s: StationSystems, open: bool, gate: bool, cover: bool, fuse_presen
 	fuse_tag.text = "F1   /   " + ("ИСПРАВЕН" if s.fuse_ok else ("СГОРЕЛ" if fuse_present else "ПУСТО"))
 	band.visible = s.clamped
 	sleeve.visible = s.pipe_fitted
+	section_shape.disabled = not s.pipe_fitted
 	fault.visible = s.pipe_fitted and s.crack > 0 and not s.clamped
 	pipe_tag.text = "НЕТ СЕКЦИИ" if not s.pipe_fitted else ("ХОМУТ" if s.clamped else ["В НОРМЕ", "ТЕЧЬ", "РАЗРЫВ"][s.crack])
 	pipe_tag.modulate = Art.MINT if s.pipe_fitted and not s.crack else Art.GOLD

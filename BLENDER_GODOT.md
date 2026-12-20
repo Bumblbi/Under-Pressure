@@ -28,7 +28,7 @@ godot --headless --path . --import
 | switchboard, desk, rack, bench, locker | Центр основания. Управление и показания привязываются в Works, инвентарь остаётся в Workshop |
 | wrench, driver, clamp, fuse, pipe, drain, lamp | Центры динамических тел. Размеры коллайдеров определяются в WorkshopArt.tool |
 | floor, wall, ceiling, stairs, door, fixture | Шаг сетки 2 м. Стена 2 × 4 м. Лестница начинается на нижней площадке и идёт по −Z. Дверь с центром в середине полотна перемещает ServiceBay |
-| crate, drum, skylight, vent, badge | Декор. Стеллажи используют общий коллайдер, груз на полках статический |
+| crate, drum, skylight, vent, badge | Декор. Стойки и полки имеют отдельные формы. Статический груз использует коробки и цилиндры |
 
 ## Сборка
 

@@ -11,13 +11,7 @@ var power: Label3D
 
 
 func _solid(at: Vector3, size: Vector3, pitch := 0.0) -> void:
-	var shape := BoxShape3D.new()
-	shape.size = size
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	add_child(collider)
-	collider.position = at
-	collider.rotation.x = pitch
+	Solid.box(self, at, size, Vector3(pitch, 0, 0))
 
 
 func _block(at: Vector3, size: Vector3, tint: Color) -> void:
@@ -80,6 +74,13 @@ func _stair(side: int) -> void:
 	var slope := atan(0.72)
 	_solid(Vector3(x, 3.6, -1.5) - Vector3.UP.rotated(Vector3.RIGHT, slope) * 0.1,
 		Vector3(3.1, 0.2, Vector2(10, DECK).length()), slope)
+	# The walk surface stays continuous. Narrow rails leave room to carry parts.
+	for offset in [-1.4, 1.4]:
+		for height in [0.56, 1.06]:
+			_solid(Vector3(x+offset, 3.6+height, -1.5), Vector3(0.08, 0.08, 12.32), slope)
+		for step in range(0, 36, 3):
+			var post := Vector3(x+offset, (step+1)*0.2+0.465, 3.5-(step+0.5)*10/36)
+			_solid(post, Vector3(0.072, 1, 0.072))
 	_block(Vector3(x, -0.1, 4.75), Vector3(3.24, 0.2, 2.5), Art.STEEL)
 	_block(Vector3(side * 9.65, DECK - 0.11, -7.75), Vector3(3.31, 0.22, 2.5), Art.STEEL)
 	_block(Vector3(side * 11.46, 5.6, -1.5), Vector3(0.22, 11.2, 15.4), Art.TEAL)
@@ -106,6 +107,11 @@ func _upper() -> void:
 			_solid(Vector3(x, 9.2, 0), Vector3(2, 4, 0.24))
 		for s in [-1, 1]:
 			Art.module(self, "straight", Vector3(x, 10.63, s * 1.24))
+	for side in [-1, 1]:
+		Solid.cylinder(self, Vector3(0, 10.63, side*1.24), 0.19, 16, Vector3.RIGHT)
+		Solid.cylinder(self, Vector3(side*7.66, 10.39, 4), 0.19, 6, Vector3.BACK)
+		for z in [2, 4, 6]:
+			Solid.cylinder(self, Vector3(side*7.66, 10.74, z), 0.19, 0.7)
 	for z in range(-8, 9, 2):
 		if abs(z) != 4 and abs(z) != 6:
 			Art.module(self, "wall", Vector3(0, DECK, z), TURN)
@@ -141,8 +147,12 @@ func _control(id: String, caption: String, at: Vector3, kind: String, size: Vect
 	add_child(body)
 	body.position = at
 	Art.module(body, kind)
-	Art.collide(body, size)
-	body.get_child(1).position.y = size.y/2
+	if kind == "desk":
+		_frame(body, Vector3.ZERO, [0.17, 0.9], 0.94)
+		Solid.box(body, Vector3(0, 1.28, -0.12), Vector3(1.76, 0.7, 0.42))
+	else:
+		Solid.box(body, Vector3(0, size.y/2, 0.02), Vector3(size.x, size.y, 0.64))
+	Solid.box(body, Vector3(0, size.y+0.112, 0.195), Vector3(1.14, 0.225, 0.08))
 	var target := InteractionTarget.new()
 	target.key = "station_" + id
 	target.prompt = caption
@@ -154,6 +164,17 @@ func _control(id: String, caption: String, at: Vector3, kind: String, size: Vect
 			screens.append(Art.label(body, Vector3(dx, 1.3, 0.14), "", 0.099, Art.MINT))
 
 
+func _frame(body: StaticBody3D, base: Vector3, shelves: Array, height: float, scale_y := 1.0, turned := false) -> void:
+	var basis := Basis(Vector3.UP, TURN if turned else 0.0)
+	var span := Vector3(0.82, 0.08*scale_y, 2) if turned else Vector3(2, 0.08*scale_y, 0.82)
+	for y in shelves:
+		Solid.box(body, base + Vector3.UP * y * scale_y, span)
+	for x in [-0.94, 0.94]:
+		for z in [-0.35, 0.35]:
+			var center := base + basis * Vector3(x, height*scale_y/2, z)
+			Solid.box(body, center, Vector3(0.088, height*scale_y, 0.088))
+
+
 func _furniture() -> void:
 	for i in 3:
 		var x := -6.1 + i * 2.1
@@ -162,26 +183,31 @@ func _furniture() -> void:
 		_control(["source", "reset", "motors"][i], ["Ввод", "Автомат", "Приводы"][i],
 			Vector3(2.1 + i * 1.44, DECK, -5.85), "switchboard", Vector3(1.16, 2.2, 0.7))
 	for at in [Vector3(-4, 9.62, -5.92), Vector3(3.55, 9.98, -5.92)]:
-		Art.box(self, at - Vector3.BACK*0.06, Vector3(4.2, .54, .1), Art.DARK)
+		_block(at - Vector3.BACK*0.06, Vector3(4.2, .54, .1), Art.DARK)
 		for dx in [-1.57,1.57]:
 			Art.box(self, Vector3(at.x+dx,(11.2+at.y)/2,at.z-.06),Vector3(.06,11.2-at.y,.06),Art.STEEL)
 	readout = Art.label(self, Vector3(-4, 9.62, -5.92), "", 0.21, Art.MINT)
 	power = Art.label(self, Vector3(3.55, 9.98, -5.92), "", 0.18, Art.MINT)
 	for x in [-6.6, -4.5, -2.4]:
 		Art.module(self, "rack", Vector3(x, DECK, 8.32), PI)
-		_solid(Vector3(x, 8.4, 8.32), Vector3(2, 2.4, 0.83))
+		_frame(self, Vector3(x, DECK, 8.32), [0.14, 0.86, 1.58, 2.32], 2.4)
 		for j in 3:
 			for dx in [-0.44, 0.44]:
-				Art.module(self, "crate" if j != 1 else "drum", Vector3(x+dx, DECK+0.18+j*0.72, 8.32), PI).scale.y = 0.75
+				var foot := Vector3(x+dx, DECK+0.18+j*0.72, 8.32)
+				Art.module(self, "crate" if j != 1 else "drum", foot, PI).scale.y = 0.75
+				if j == 1:
+					Solid.cylinder(self, foot + Vector3.UP*0.315, 0.33, 0.63)
+				else:
+					_solid(foot + Vector3.UP*0.19, Vector3(0.75, 0.38, 0.61))
 	for i in 5:
 		Art.module(self, "locker", Vector3(1.65+i*1.24, DECK, 8.47), PI)
-	_solid(Vector3(4.13, 8.3, 8.47), Vector3(6.15, 2.2, 0.79))
+		_solid(Vector3(1.65+i*1.24, 8.3, 8.45), Vector3(1.16, 2.2, 0.64))
 	for x in [3, 5.1]:
 		Art.module(self, "bench", Vector3(x, DECK, 5.65)).scale.y = 0.54
-		_solid(Vector3(x, 7.46, 5.65), Vector3(2, 0.52, 0.82))
+		_frame(self, Vector3(x, DECK, 5.65), [0.17, 0.9], 0.94, 0.54)
 	for z in [2.4, 3.46]:
 		Art.module(self, "bench", Vector3(-7.36, DECK, z*2), TURN)
-		_solid(Vector3(-7.36, 7.67, z*2), Vector3(0.82, 0.94, 2))
+		_frame(self, Vector3(-7.36, DECK, z*2), [0.17, 0.9], 0.94, 1.0, true)
 
 
 func display(s: StationSystems, delta: float) -> void:

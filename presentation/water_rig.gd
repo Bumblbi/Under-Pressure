@@ -80,8 +80,13 @@ func _process(delta: float) -> void:
 
 func _control(id: String, caption: String, x: float) -> void:
 	var origin := Vector3(x, 0, -2)
-	var body := _solid(origin + Vector3.UP * 0.89, Vector3(1.02, 1.78, 0.74))
-	body.position.z += 0.03
+	var body := StaticBody3D.new()
+	add_child(body)
+	body.position = origin + Vector3.UP * 0.89
+	Solid.box(body, Vector3(0, -0.81, 0), Vector3(1.02, 0.16, 0.67))
+	Solid.cylinder(body, Vector3(0, -0.49, 0), 0.2, 0.55)
+	Solid.box(body, Vector3(0, 0.31, -0.06), Vector3(1.02, 1.16, 0.5))
+	Solid.cylinder(body, Vector3(0, 0.15, 0.31), 0.22, 0.08, Vector3.BACK)
 	body.name = id
 	var target := InteractionTarget.new()
 	body.add_child(target)
@@ -133,7 +138,12 @@ func _wheel(wheel: Node3D, at: Vector3, color: Color) -> void:
 
 func _vessel(is_tank: bool) -> void:
 	var base := Vector3(COLUMN if is_tank else -COLUMN, 0, -3.3)
-	var vessel := _solid(base + Vector3.UP * 1.61, Vector3(1.52, 3.22, 1.62))
+	var vessel := StaticBody3D.new()
+	add_child(vessel)
+	vessel.position = base + Vector3.UP * 1.61
+	Solid.cylinder(vessel, Vector3.ZERO, 0.7, 3.22)
+	Solid.cylinder(vessel, Vector3.DOWN * 1.44, 0.76, 0.34)
+	Solid.box(vessel, Vector3(0, -0.87, 0.72), Vector3(1.03, 0.29, 0.13))
 	if not is_tank:
 		var target := InteractionTarget.new()
 		vessel.add_child(target)
@@ -151,18 +161,6 @@ func _vessel(is_tank: bool) -> void:
 			_block(tick, Vector3(0.18 if i % 5 == 0 else 0.09, 0.028, 0.034), ENAMEL)
 	else:
 		_filter_text = readout
-
-
-func _solid(at: Vector3, size: Vector3) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.position = at
-	var shape := BoxShape3D.new()
-	shape.size = size
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	body.add_child(collider)
-	add_child(body)
-	return body
 
 
 func _label(text: String, at: Vector3, height: float, color: Color) -> Label3D:
