@@ -222,8 +222,6 @@ func _physics_process(delta: float) -> void:
 	var prompt := workshop.hint(target, body)
 	if not prompt.is_empty() and (target or (body and body.kind == "case")):
 		prompt = "E     " + prompt
-	elif not body and not target and worker.camera.global_basis.z.z > 0.6 and worker.position.z > 2.5:
-		prompt = "За спиной    ·    Верстак 01 и электрощит 02"
 	_gloves.visible = enabled
 	_reach = move_toward(_reach, 0, delta * 4)
 	_gloves.position.y = lerpf(_gloves.position.y, (0.047 if body else 0.0) + _reach * 0.044, 0.32)
@@ -231,7 +229,7 @@ func _physics_process(delta: float) -> void:
 	_gloves.position.z = -_reach * 0.08
 	if _notes.has(id) and _notes[id][1] > Engine.get_physics_frames():
 		prompt = _notes[id][0]
-	ui.update_hud(session.mode, workers.size(), systems, prompt)
+	ui.update_hud(session.mode, workers.size(), systems, prompt, workshop.items[Workshop.DRAIN].powered)
 
 
 func _advance(delta: float) -> void:

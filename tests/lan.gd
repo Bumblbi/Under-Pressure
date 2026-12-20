@@ -29,7 +29,9 @@ func _run() -> void:
 	current_scene = game
 	while not game.active:
 		await physics_frame
-	if "--crew" in args:
+	if "--portable" in args:
+		await _portable()
+	elif "--crew" in args:
 		await _crew()
 	elif "--incident" in OS.get_cmdline_user_args():
 		await _incident()
@@ -277,6 +279,85 @@ func _crew() -> void:
 	if not shop.items[6].stowed or shop.items[6].holder != 0 or not shop.items[10].damaged:
 		printerr("FAIL replicated pipe state")
 	print("CREW shared repair confirmed")
+	if host:
+		while game.workers.size() != 1:
+			await physics_frame
+	else:
+		game.active = false
+		game.multiplayer.multiplayer_peer.disconnect_peer(1)
+		await process_frame
+
+
+func _hand(action: StringName) -> void:
+	Input.action_press(action)
+	await physics_frame
+	await physics_frame
+	Input.action_release(action)
+	await create_timer(0.25).timeout
+
+
+func _portable() -> void:
+	var s: StationSystems = game.systems
+	var pump: CarryBody = game.workshop.items[Workshop.DRAIN]
+	var host: bool = game.session.mode == "host"
+	if host:
+		s.start_exercise()
+		s.command(StationSystems.Order.TRANSFER)
+		s.step(2.4)
+		s.command(StationSystems.Order.TRANSFER)
+		s.step(16.0)
+		s.command(StationSystems.Order.STOP)
+		print("PORTABLE READY")
+	while game.workers.size() < 2:
+		await physics_frame
+	var id: int = game.session.local_id
+	var actor: Technician = game.workers[id]
+	if host:
+		for peer in game.workers:
+			if peer != 1:
+				game.workers[peer].position = Vector3(1.7, 0, 5.1)
+	else:
+		while actor.position.z < 5.0:
+			await physics_frame
+		_aim(actor, pump.global_position)
+		await create_timer(0.3).timeout
+		await _hand("use")
+		while pump.holder != id:
+			await physics_frame
+		await _hand("tool_power")
+		while not pump.powered:
+			await physics_frame
+		await _hand("drop_item")
+	while s.portable_zone != 1 or s.flood.portable_drained < 0.6:
+		await physics_frame
+	if not pump.powered or pump.holder or not s.grid.tripped.all(func(v): return v) or s.grid.load_kw != 0:
+		printerr("FAIL portable ownership or blackout")
+	var start := s.flood.portable_drained
+	var water: float = s.flood.litres[0] + s.flood.litres[1]
+	var leaked := s.water.leaked
+	while s.flood.portable_drained < start + 1.0:
+		await physics_frame
+	var pumped := s.flood.portable_drained - start
+	var measured: float = water + s.water.leaked - leaked - s.flood.litres[0] - s.flood.litres[1]
+	if absf(pumped - measured) > 1e-5 or absf(s.balance_error()) > 1e-5 or not is_equal_approx(s.flood.portable_rate, 2.0) \
+			or not is_equal_approx(s.flood.drained, s.flood.portable_drained) or s.flood.outflow[1] != 2.0:
+		printerr("FAIL replicated portable rate or volume")
+	print("PORTABLE replicated power, zone and actual draw ", measured, " L")
+	if not host:
+		await create_timer(0.3).timeout
+		_aim(actor, pump.global_position)
+		await _hand("use")
+		while pump.holder != id:
+			await physics_frame
+		await _hand("tool_power")
+		await _hand("drop_item")
+	while pump.holder or pump.powered or s.portable_zone != -1:
+		await physics_frame
+	var stop := s.flood.drained
+	await create_timer(0.4).timeout
+	if s.flood.portable_rate != 0 or s.flood.drained != stop:
+		printerr("FAIL portable switch-off")
+	print("PORTABLE off, drained ", stop, " L")
 	if host:
 		while game.workers.size() != 1:
 			await physics_frame

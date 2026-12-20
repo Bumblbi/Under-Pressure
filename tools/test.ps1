@@ -19,7 +19,7 @@ function Start-Peer([string]$Name, [string[]]$Params) {
     return $process
 }
 
-function Invoke-LanTest([int]$Count, [switch]$Incident, [switch]$Crew) {
+function Invoke-LanTest([int]$Count, [switch]$Incident, [switch]$Crew, [switch]$Portable) {
     $peers = [ordered]@{}
     $extra = @()
     $marker = 'PLAYING host'
@@ -31,11 +31,15 @@ function Invoke-LanTest([int]$Count, [switch]$Incident, [switch]$Crew) {
         $extra = @('--crew')
         $marker = 'CREW READY'
     }
+    if ($Portable) {
+        $extra = @('--portable')
+        $marker = 'PORTABLE READY'
+    }
     if ($Count -eq 4) {
         $extra = @('--crowd')
         $marker = 'READY FOR LATE JOIN'
     }
-    $tag = if ($Incident) { 'incident' } elseif ($Crew) { 'crew' } else { "$Count" }
+    $tag = if ($Incident) { 'incident' } elseif ($Crew) { 'crew' } elseif ($Portable) { 'portable' } else { "$Count" }
     $peers["host-$tag"] = Start-Peer "host-$tag" (@('--host') + $extra)
     $log = "$run/host-$tag.log"
     $deadline = (Get-Date).AddSeconds(12)
@@ -77,10 +81,14 @@ try {
     & $Godot --headless --path . --log-file "$run/workshop.log" --fixed-fps 60 --quit-after 9000 --script res://tests/workshop.gd
     Assert-Log 'workshop' 'WORKSHOP checks=\d+ failed=0'
     if ($LASTEXITCODE -ne 0) { throw 'Workshop failed' }
+    & $Godot --headless --path . --log-file "$run/portable.log" --fixed-fps 60 --quit-after 6000 --script res://tests/portable.gd
+    Assert-Log 'portable' 'PORTABLE checks=\d+ failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'Portable drain test failed' }
     Invoke-LanTest 2
     Invoke-LanTest 4
     Invoke-LanTest 2 -Incident
     Invoke-LanTest 2 -Crew
+    Invoke-LanTest 2 -Portable
     Write-Output "Logs in $run"
 }
 finally {

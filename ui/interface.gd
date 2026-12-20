@@ -288,9 +288,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func update_hud(mode: String, count: int, systems: StationSystems, prompt: String) -> void:
+func update_hud(mode: String, count: int, systems: StationSystems, prompt: String, drain_on: bool) -> void:
 	var water := systems.water
-	dispatch.refresh(systems)
+	dispatch.refresh(systems, drain_on)
 	_alarm.text = dispatch.alert()
 	_alarm.visible = not _alarm.text.is_empty() and not panel.visible and not dispatch.visible
 	_network.text = "07    /    " + MODES[mode] + ("     %d / 4" % count if mode != "solo" else "")
@@ -307,6 +307,6 @@ func update_hud(mode: String, count: int, systems: StationSystems, prompt: Strin
 		roundi(100 * p.tank.volume / p.tank.spec.capacity)]
 	_pressure.add_theme_color_override("font_color", MINT if warning.is_empty() else AMBER)
 	if panel.visible:
-		panel.refresh(water, _diagnostics)
+		panel.refresh(water, _diagnostics, dispatch.portable_reading() if _diagnostics else "")
 	_prompt.visible = not prompt.is_empty() and not dispatch.visible and not panel.visible
 	_prompt.text = prompt

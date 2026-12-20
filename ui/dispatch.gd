@@ -13,6 +13,7 @@ const GOLD := Color("ffbc39")
 const BAD := Color("ff8970")
 var _font := SystemFont.new()
 var _station: StationSystems
+var _drain_on := false
 var _buttons: Array[Button] = []
 
 
@@ -57,7 +58,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 
-func refresh(s: StationSystems) -> void:
+func portable_reading() -> String:
+	var zone := _station.portable_zone
+	if zone < 0:
+		return "Переносной    ·    " + ("ВКЛ, поставьте на пол" if _drain_on else "ВЫКЛ")
+	var rate := _station.flood.portable_rate
+	return "Переносной    ·    %s    ·    %s л/с" % [["Зал", "Вход"][zone], _rate(rate)]
+
+
+func _rate(value: float) -> String:
+	return "<0.01" if value > 0.0 and value < 0.01 else "%.2f" % value
+
+
+func refresh(s: StationSystems, drain_on: bool) -> void:
+	_drain_on = drain_on
 	_station = s
 	if not visible:
 		return
@@ -152,21 +166,24 @@ func _draw() -> void:
 	_text(810, 114, "03    ЗАТОПЛЕНИЕ", WATER)
 	for i in 2:
 		var cm := 100.0 * f.depth(i)
-		var reading := "<0.01" if cm > 0 and cm < 0.01 else "%.2f" % cm
-		_text(810, 153 + i * 69, "%s     %s см     %s" % [["Зал", "Вход"][i], reading, "−3.5 л/с" if g.running[i] else "—"], WHITE, 20)
+		var reading := _rate(cm)
+		_text(810, 153 + i * 69, "%s     %s см     %s" % [["Зал", "Вход"][i], reading, "−%s л/с" % _rate(f.outflow[i]) if f.outflow[i] > 0 else "—"], WHITE, 20)
 		_bar(810, 168 + i * 69, f.depth(i) / g.WET, WATER)
-	_text(810, 276, "Зал → вход    %+.2f л/с" % f.transfer, MUTED)
-	_text(810, 306, "Откачано    %.2f л" % f.drained)
-	_text(810, 334, "Невязка    %+.6f л" % s.balance_error(), MUTED, 16)
+	_text(810, 264, portable_reading(), GOOD if f.portable_rate > 0 else MUTED, 16)
+	_text(810, 290, "Зал → вход    %+.2f л/с" % f.transfer, MUTED)
+	_text(810, 316, "Всего %.2f л    •    переносным %.2f л" % [f.drained, f.portable_drained], WHITE, 16)
+	_text(810, 340, "Невязка    %+.6f л" % s.balance_error(), MUTED, 16)
 	_text(810, 364, "Отсечка в зале при 18 см", GOLD, 16)
 	draw_rect(Rect2(0, 511, 1180, 59), CARD)
-	var hint := "Инструменты за спиной    /    Ключ — клапаны и трубы    •    Отвёртка — фильтр, приводы, F1"
+	var hint := "Ключ — клапаны и трубы    •    Отвёртка — фильтр, приводы, F1"
 	if s.exercise and not s.crack and not s.service_ready() and s.water.parts.valve_n.setting == 0 and s.water.parts.valve_s.setting == 0:
 		hint = "Выходы закрыты! Остановите насосы (6) или откройте район до разрыва трубы."
 	elif g.overload > 0:
 		hint = "Перегрузка! Снизьте обороты или отключите щит приводов. Автомат срабатывает за 2 с."
 	elif g.source == 0 and g.wet_trip and f.depth(0) < g.RESET:
 		hint = "Зал осушен. Взведите автомат сети (2), включите приводы (3). Откройте выход перед пуском."
+	elif g.tripped[0] and g.tripped[1]:
+		hint = "Оба ввода отключены. Переносной дренаж работает автономно. Остановите насосы (6)."
 	elif g.tripped[g.source]:
 		hint = "Вода у щита. Нажмите 6, выберите резерв (1), включите дренаж (4 и 5)." if g.source == 0 and g.wet_trip else "Сбросьте нагрузку (6), затем взведите автомат выбранного ввода (2)."
 	elif s.strain > 0.0 and s.crack < 2 and s.water.parts.clean.pressure > s.RATED_BAR:
@@ -184,7 +201,7 @@ func _draw() -> void:
 	elif not s.pipe_fitted:
 		hint = "Вставьте целую трубу в секцию 03."
 	elif s.service_ready() and s.crack:
-		hint = "За спиной    /    Секция 03    •    Снимите повреждённую трубу ключом и установите запасную."
+		hint = "Секция 03    •    Снимите повреждённую трубу ключом и установите запасную."
 	elif s.service_ready() and true in s.jammed:
 		hint = "Возьмите ключ со стола 01 и примените к заклинившему клапану."
 	_text(24, 548, hint, GOLD, 19)

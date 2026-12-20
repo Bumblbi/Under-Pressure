@@ -4,7 +4,8 @@ extends RefCounted
 const VALVES := ["valve_n", "valve_s", "valve_t"]
 const RATED_BAR := 4.8
 const FILTER_LIMIT := 0.12
-const VERSION := 5
+const VERSION := 6
+const HEADER_SIZE := 43
 enum Order { NONE, TRANSFER, RESET, MOTORS, REAR, FRONT, STOP }
 var water: WaterNetwork
 var grid := StationPower.new()
@@ -163,15 +164,17 @@ func snapshot() -> PackedFloat64Array:
 		int(jammed[0]), int(jammed[1]), int(jammed[2]), impacts[0], impacts[1], impacts[2],
 		strain, crack, leak_rate, int(clogged), int(exercise), int(pumps[0].blocked),
 		int(pumps[1].blocked), int(water.parts.filter.blocked), portable_zone,
-		int(pipe_fitted), int(fuse_ok), int(clamped)])
+		int(pipe_fitted), int(fuse_ok), int(clamped),
+		flood.outflow[0], flood.outflow[1], flood.portable_drained, flood.portable_rate])
 	data.append_array(water.snapshot())
 	return data
 
 
 func apply_snapshot(data: PackedFloat64Array) -> bool:
-	if data.size() <= 39 or data[0] != VERSION or data[1] not in [0.0, 1.0]:
+	if data.size() <= HEADER_SIZE or data[0] != VERSION or data[1] not in [0.0, 1.0] \
+			or data[35] not in [-1.0, 0.0, 1.0]:
 		return false
-	if not water.apply_snapshot(data.slice(39)):
+	if not water.apply_snapshot(data.slice(HEADER_SIZE)):
 		return false
 	grid.source = int(data[1])
 	grid.motors = bool(data[4])
@@ -202,4 +205,8 @@ func apply_snapshot(data: PackedFloat64Array) -> bool:
 	pipe_fitted = bool(data[36])
 	fuse_ok = bool(data[37])
 	clamped = bool(data[38])
+	flood.outflow[0] = data[39]
+	flood.outflow[1] = data[40]
+	flood.portable_drained = data[41]
+	flood.portable_rate = data[42]
 	return true

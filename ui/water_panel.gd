@@ -18,6 +18,7 @@ var _mono := SystemFont.new()
 var _water: WaterNetwork
 var _parts: Dictionary[String, WaterPart]
 var _diagnostics := false
+var _drain := ""
 var _phase: Dictionary[String, float] = {}
 var _page := 0
 
@@ -30,7 +31,8 @@ func _ready() -> void:
 	_mono.font_names = PackedStringArray(["Consolas", "DejaVu Sans Mono"])
 
 
-func refresh(water: WaterNetwork, diagnostics: bool) -> void:
+func refresh(water: WaterNetwork, diagnostics: bool, drain := "") -> void:
+	_drain = drain
 	_water = water
 	_parts = water.parts
 	_diagnostics = diagnostics
@@ -62,6 +64,7 @@ func _draw() -> void:
 	_text(1090, 38, "F3   Диагностика", 17, GOLD if _diagnostics else MUTED, 0.5)
 	draw_rect(Rect2(1022 if _diagnostics else 910, 59, 136 if _diagnostics else 100, 3), GOLD)
 	if _diagnostics:
+		_text(478, 38, _drain, 16, FLOW)
 		_table()
 	else:
 		_diagram()

@@ -4,6 +4,10 @@ extends RefCounted
 const LITRES_PER_M := [160.0, 130.0]
 const TRANSFER_PER_M := 48.0
 const DRAIN_RATE := 3.5
+const PORTABLE_RATE := 2.0
+var outflow := [0.0, 0.0]
+var portable_rate := 0.0
+var portable_drained := 0.0
 var litres := [0.0, 0.0]
 var drained := 0.0
 var transfer := 0.0
@@ -28,11 +32,18 @@ func step(dt: float, leak: float, overflow: float, active: Array[bool], portable
 	transfer = amount / dt
 	litres[0] -= amount
 	litres[1] += amount
+	portable_rate = 0.0
 	for i in 2:
+		outflow[i] = 0.0
 		var rate := DRAIN_RATE if active[i] else 0.0
 		if i == portable_zone:
-			rate += 2.0
+			rate += PORTABLE_RATE
 		if rate > 0.0:
 			var pumped := minf(litres[i], dt * rate)
 			litres[i] -= pumped
 			drained += pumped
+			outflow[i] = pumped / dt
+			if i == portable_zone:
+				# If the zone runs dry, share the last draw in proportion to capacity.
+				portable_rate = outflow[i] * PORTABLE_RATE / rate
+				portable_drained += portable_rate * dt

@@ -136,6 +136,11 @@ func _run() -> void:
 	await _tap("drop_item")
 	await _at("fuse")
 	_check(not shop.fuse and not s.fuse_ok and shop.held(1) == shop.items[11], "extract fuse")
+	await _ticks(20)
+	await _at("fuse")
+	_check(not shop.fuse and not s.fuse_ok and shop.cover and shop.held(1) == shop.items[11]
+		and shop.items[11].damaged and "Нужна целая вставка" in game.ui._prompt.text,
+		"damaged F1 rejected by socket and stays in hand")
 	await _tap("throw_item")
 	await _ticks(4)
 	_check(shop.items[11].holder == 0 and shop.items[11].linear_velocity.length() > 0.5, "throw released body")

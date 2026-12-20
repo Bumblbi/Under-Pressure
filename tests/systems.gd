@@ -10,6 +10,7 @@ func _initialize() -> void:
 	_grid()
 	_faults()
 	_flood()
+	_portable_limit()
 	_stress()
 	print("SYSTEMS checks=", checks, " failed=", failed)
 	quit(1 if failed else 0)
@@ -162,6 +163,23 @@ func _flood() -> void:
 	_check(s.water.spilled > 0 and s.flood.litres[1] > s.flood.litres[0] and s.flood.transfer < 0,
 		"tank overflow spreads from entrance back to pump room")
 	_check(absf(s.balance_error()) < 1e-5, "spill enters rooms exactly once")
+
+
+func _portable_limit() -> void:
+	var flood := FloodZones.new()
+	var fixed: Array[bool] = [false, false]
+	flood.step(1.0, 0, 0, fixed, 1)
+	_check(flood.portable_rate == 0 and flood.drained == 0 and flood.litres == [0.0, 0.0], "dry portable has no flow")
+	# Equal depths prevent transfer. Both pumps run out of water within this tick.
+	flood.step(1.0, 1.6, 1.3, [true, false], 1)
+	_check(flood.litres == [0.0, 0.0] and is_equal_approx(flood.portable_drained, 1.3)
+		and is_equal_approx(flood.drained, 2.9), "final partial draw is limited by real volume")
+	flood.step(1.0, 0, 0, fixed, 1)
+	_check(flood.outflow == [0.0, 0.0] and flood.portable_rate == 0 and is_equal_approx(flood.drained, 2.9),
+		"no phantom flow after dry-out")
+	flood.step(1.0, 1.6, 1.3, [true, true], 0)
+	_check(flood.litres == [0.0, 0.0] and is_equal_approx(flood.drained, 5.8)
+		and is_equal_approx(flood.portable_rate, 1.6 * 2.0 / 5.5), "joint draw capped once, no negative zone")
 
 
 func _stress() -> void:

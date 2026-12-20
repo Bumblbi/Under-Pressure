@@ -90,6 +90,10 @@ func hint(target: InteractionTarget, body: CarryBody) -> String:
 	if target and target.get_parent() is CarryBody:
 		var other := target.get_parent() as CarryBody
 		if not body:
+			if other.kind == "drain" and other.powered:
+				if systems.portable_zone < 0:
+					return "Взять дренаж    ·    Включён, поставьте на пол"
+				return "Взять дренаж    ·    Включён    ·    %.2f л/с" % systems.flood.portable_rate
 			return "Взять    ·    " + other.title + ("    /    повреждено" if other.damaged else "")
 	if target:
 		var key := target.key
