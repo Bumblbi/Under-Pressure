@@ -85,6 +85,13 @@ func order(id: int, code: int) -> bool:
 	return true
 
 
+func available(kind: String) -> bool:
+	for item in items:
+		if item.kind == kind and not item.stowed and not item.damaged:
+			return true
+	return false
+
+
 func hint(target: InteractionTarget, body: CarryBody) -> String:
 	if body and body.kind == "case":
 		return "Отпустить ящик    ·    ПКМ  Бросить"
@@ -104,11 +111,19 @@ func hint(target: InteractionTarget, body: CarryBody) -> String:
 			return "Закрыть дверь" if gate else "Открыть дверь"
 		if key == "section":
 			if not pipe:
-				return "Установить запасную трубу"
+				return "Установить целую трубу" if available("pipe") else "Целых труб нет"
 			if systems.clamped:
 				return "Снять хомут свободной рукой"
-			return "Секция    ·    Ключ  снять    /    Хомут  локализовать течь"
+			if systems.crack and not available("pipe"):
+				return "Труб нет    ·    Оставьте секцию и установите хомут"
+			return "Ключ — снять   /   Хомут — сдержать течь" if systems.crack else "Секция исправна    ·    Ключ — снять"
 		if key == "fuse":
+			if systems.grid.motors:
+				return "Сначала отключите приводы"
+			if not systems.fuse_ok and not available("fuse"):
+				return "Целых вставок нет"
+			if cover and body and body.kind == "driver":
+				return "Закрыть крышку F1    ·    Q освободить руки"
 			if not cover:
 				return "Открыть защиту F1    ·    Отвёртка"
 			return "Извлечь вставку    ·    Пустые руки" if fuse else "Установить вставку F1"

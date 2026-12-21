@@ -271,7 +271,7 @@ func _physics_process(delta: float) -> void:
 		prompt = _notes[id][0]
 	ui.update_hud(session.mode, workers.size(), systems, prompt, workshop.items[Workshop.DRAIN].powered)
 	if shift:
-		var hint := shift_view.refresh(shift, systems, controls, $ServiceBay)
+		var hint := shift_view.refresh(shift, systems, controls, workshop)
 		ui.shift_status(shift, hint, session.mode == "join")
 
 

@@ -78,7 +78,7 @@ func _run() -> void:
 			await physics_frame
 	while not game.ui.report.visible:
 		await physics_frame
-	print("RESULT ",shift.elapsed," ",shift.completed," ",shift.orders," ",shift.incidents," ",shift.repairs," ",shift.litres," ",shift.downtime," ",shift.score())
+	print("RESULT ",shift.elapsed," ",shift.completed," ",shift.orders," ",shift.incidents," ",shift.repairs," ",shift.litres," ",shift.downtime," ",shift.score()," ",game.ui._result.text.get_slice("\n",0))
 	if shift.orders != 15 or shift.elapsed != 900 or shift.score() < shift.rules.pass or game.ui._again.visible != host:
 		printerr("FAIL settlement")
 		quit(1)
@@ -102,5 +102,41 @@ func _run() -> void:
 		printerr("FAIL network restart")
 		quit(1)
 		return
+	if not await _boundary_reports(host):
+		printerr("FAIL network grade")
+		quit(1)
+		return
 	print("SHIFT NET PASS ",game.session.mode)
 	quit()
+
+
+# Only the host creates synthetic ledgers. The client must render each via normal snapshots.
+func _boundary_reports(host: bool) -> bool:
+	var serial := 2
+	for high in [false, true]:
+		for offset in [-1, 0, 1]:
+			if host:
+				if serial > 2:
+					game._restart_shift()
+				var ledger: WorkShift = game.shift
+				ledger.phase = WorkShift.Phase.DONE
+				ledger.elapsed = ledger.duration
+				ledger.orders = 15
+				ledger.completed = 12 if high else 7
+				ledger.requested = 1000.0
+				ledger.litres = (800.0 if high else 400.0) + offset * 0.000001
+				ledger.downtime = 180.0
+			while game.shift.round_id < serial or not game.ui.report.visible:
+				await physics_frame
+			var threshold := 0.80 if high else 0.48
+			var line: String = game.ui._result.text.get_slice("\n", 0)
+			var expected := "ПОБЕДА   /   80,0" if high else "ЧАСТИЧНЫЙ УСПЕХ   /   48,0"
+			if offset < 0:
+				expected = "ЧАСТИЧНЫЙ УСПЕХ   /   79,9" if high else "ПОРАЖЕНИЕ   /   47,9"
+			print("BOUNDARY ", serial, " ", game.shift.score(), " ", line)
+			if game.shift.round_id != serial or signf(game.shift.score() - threshold) != offset or line != expected + " из 100":
+				return false
+			serial += 1
+			if host:
+				await create_timer(0.65).timeout
+	return true

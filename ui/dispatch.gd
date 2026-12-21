@@ -12,6 +12,7 @@ const WATER := Color("65caff")
 const GOLD := Color("ffbc39")
 const BAD := Color("ff8970")
 var _font := SystemFont.new()
+var service_hint := ""
 var _station: StationSystems
 var _drain_on := false
 var _buttons: Array[Button] = []
@@ -95,6 +96,8 @@ func alert() -> String:
 		action = "Вода у щита   /   Перейдите на резерв" if g.source == 0 and g.wet_trip else "Автомат отключён   /   Уменьшите нагрузку"
 	elif g.overload > 0.05:
 		action = "Перегрузка   /   Снизьте обороты"
+	elif s.clamped and s.crack:
+		action = "Хомут сдерживает разрыв" if s.crack == 2 else "Течь локализована"
 	elif s.crack > 0 and s.service_ready():
 		action = "Магистраль повреждена   /   Обслужите станцию"
 	elif s.crack == 2:
@@ -203,5 +206,9 @@ func _draw() -> void:
 	elif s.service_ready() and s.crack:
 		hint = "Секция 03    •    Снимите повреждённую трубу ключом и установите запасную."
 	elif s.service_ready() and true in s.jammed:
-		hint = "Возьмите ключ со стола 01 и примените к заклинившему клапану."
+		hint = "Примените ключ к заклинившему клапану."
+	if s.clamped and s.service_ready():
+		hint = "Сначала снимите хомут пустой рукой для замены секции 03."
+	if not service_hint.is_empty() and (g.wet_trip or s.crack or not s.pipe_fitted or not s.fuse_ok or true in s.jammed):
+		hint = service_hint
 	_text(24, 548, hint, GOLD, 19)

@@ -329,6 +329,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func update_hud(mode: String, count: int, systems: StationSystems, prompt: String, drain_on: bool) -> void:
 	var water := systems.water
+	dispatch.service_hint = ""
 	dispatch.refresh(systems, drain_on)
 	_alarm.text = dispatch.alert()
 	_alarm.visible = not _alarm.text.is_empty() and not panel.visible and not dispatch.visible
@@ -352,6 +353,8 @@ func update_hud(mode: String, count: int, systems: StationSystems, prompt: Strin
 
 
 func shift_status(shift: WorkShift, hint: String, client: bool) -> void:
+	if dispatch.visible and not hint.is_empty():
+		dispatch.service_hint = hint
 	if shift.phase == WorkShift.Phase.DONE:
 		if report.visible:
 			return
@@ -361,8 +364,9 @@ func shift_status(shift: WorkShift, hint: String, client: bool) -> void:
 		report.show()
 		_again.visible = not client
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_result.text = "%s     /     %d из 100\n%s\n\nЗаявки     %d из %d   ·   %.0f %%\nДоставлено     %.1f л\nАварии     %d      Ремонты     %d\nПростой     %02d:%02d" % [
-			shift.verdict(), roundi(shift.score()*100), shift.profile.name, shift.completed, shift.orders,
+		var grade := shift.assessment(shift.score())
+		_result.text = "%s   /   %s из 100\n%s\n\nЗаявки     %d из %d   ·   %.0f %%\nДоставлено     %.1f л\nАварии     %d      Ремонты     %d\nПростой     %02d:%02d" % [
+			grade.verdict, grade.points, shift.profile.name, shift.completed, shift.orders,
 			100*shift.fulfilment(), shift.litres, shift.incidents, shift.repairs, roundi(shift.downtime)/60, roundi(shift.downtime)%60]
 		if client:
 			_result.text += "\nНовый запуск у хоста"
@@ -370,12 +374,12 @@ func shift_status(shift: WorkShift, hint: String, client: bool) -> void:
 		return
 	_shift_bar.visible = not panel.visible and not dispatch.visible
 	if shift.phase == WorkShift.Phase.PREP:
-		_shift_bar.text = "ПОДГОТОВКА     /     %s     •     Цель за минуту — от %d %% в каждом районе" % [shift.profile.name,roundi(100*shift.rules.quota)]
+		_shift_bar.text = shift.briefing()
 	else:
 		var t := ceili(shift.duration-shift.elapsed)
 		var line := shift.radio if shift.notice > 0 else shift.title
 		var count := "Заявка %d" % (shift.orders+1) if not shift.orders else "Зачтено %d из %d" % [shift.completed,shift.orders]
 		_shift_bar.text = "%02d:%02d     /     %s     •     %s     /     ещё %d с" % [t/60,t%60,count,line,ceili(shift.due-shift.elapsed)]
-		if hint and shift.notice <= 0:
+		if hint:
 			_shift_bar.text += "\n" + hint
 	_shift_bar.add_theme_color_override("font_color",AMBER if shift.notice > 0 else MINT)

@@ -98,6 +98,16 @@ func _run() -> void:
 	await _ticks(4)
 	_check(actor.jet_cooldown > 0 and actor.velocity.z > 3.5 and wrench.holder == 0,"jet knocks worker and releases held item")
 	_check(game.shift_view.lamps[0].light_energy > 0 and game.shift_view.sound.stream != null,"warning light and audio source")
+	s.flood.litres[0] = 40.0
+	s.grid.tripped[1] = true
+	await _ticks(3)
+	_check(s.grid.wet_trip and "выберите резерв" in game.shift_view._guide(s,game.shift,shop),"wet mains directs to backup")
+	game.session.order(StationSystems.Order.TRANSFER)
+	await _ticks(4)
+	_check("автомат резерва" in game.shift_view._guide(s,game.shift,shop),"reset selected backup only")
+	game.session.order(StationSystems.Order.RESET)
+	await _ticks(4)
+	_check("Осушите зал" in game.shift_view._guide(s,game.shift,shop),"stay on backup while flooded")
 	game.shift_view.sound.stop()
 	await create_timer(0.15).timeout
 	print("SHIFT SCENE checks=",checks," failed=",failed)

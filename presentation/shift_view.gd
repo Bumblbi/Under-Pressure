@@ -52,14 +52,19 @@ func _tone(a: float, b: float) -> AudioStreamWAV:
 	return wav
 
 
-func _guide(s: StationSystems, shift: WorkShift) -> String:
+func _guide(s: StationSystems, shift: WorkShift, shop: Workshop) -> String:
 	var p := s.water.parts
 	var g := s.grid
-	if g.wet_trip and g.source == 0 and s.flood.depth(0) >= 0.04:
-		return "panel|F2   Резерв → дренажи зала и входа"
+	if g.wet_trip and s.flood.depth(0) >= StationPower.RESET:
+		if g.source == 0:
+			return "panel|F2   Стоп → выберите резерв"
+		if g.tripped[1]:
+			return "panel|F2   Стоп → взведите автомат резерва"
+		return "panel|F2   Осушите зал ниже 4 см • Дренаж зала"
 	if g.tripped[g.source]:
 		return "panel|F2   Стоп → взвести автомат"
-	if s.crack or s.clogged or true in s.failed or not s.fuse_ok or true in s.jammed or not s.pipe_fitted:
+	var needs_pipe := s.crack > 0 and (not s.clamped or (s.crack == 2 and shop.available("pipe")))
+	if needs_pipe or s.clogged or true in s.failed or not s.fuse_ok or true in s.jammed or not s.pipe_fitted:
 		if s.pumps[0].setting + s.pumps[1].setting > 0:
 			return "panel|F2   Остановите оба насоса"
 		if s.temperature.max() > 50:
@@ -67,21 +72,41 @@ func _guide(s: StationSystems, shift: WorkShift) -> String:
 		if not s.service_ready():
 			return "panel|F2   Оба дренажа до уровня ниже 4 см"
 		if not s.fuse_ok:
-			return "panel|Отключите приводы • Отвёртка и вставка F1"
+			if not shop.available("fuse"):
+				return "panel|F1 • Целых вставок больше нет"
+			if g.motors:
+				return "panel|F2   Отключите приводы"
+			if not shop.cabinet:
+				return "panel|E   Откройте шкаф 02"
+			if not shop.cover:
+				return "panel|Откройте крышку F1 отвёрткой"
+			return "panel|Извлеките F1 пустой рукой" if shop.fuse else "panel|Установите целую вставку F1"
 		if not s.pipe_fitted:
-			return "section|Принесите трубу с верстака 01"
-		if s.crack:
+			return "section|Установите целую трубу" if shop.available("pipe") else "section|Целых труб больше нет"
+		if needs_pipe:
+			if not shop.available("pipe"):
+				return "section|Труб нет • Используйте хомут"
 			return "section|Снимите хомут пустой рукой" if s.clamped else "section|Ключом снимите секцию 03"
 		if s.clogged:
 			return "filter|Очистите фильтр отвёрткой • E"
 		if true in s.failed:
 			return ("pump_a" if s.failed[0] else "pump_b") + "|Восстановите привод отвёрткой • E"
 		return StationSystems.VALVES[s.jammed.find(true)] + "|Освободите клапан ключом • E"
+	if shop.cover:
+		if g.motors:
+			return "panel|F2   Отключите приводы"
+		if not s.service_ready():
+			return "panel|Стоп • До 50 °C и ниже 4 см"
+		if not shop.cabinet:
+			return "panel|E   Откройте шкаф 02"
+		return "panel|Закройте крышку F1 отвёрткой"
 	if g.source != 0:
 		return "panel|F2   Верните основной ввод"
 	if g.tripped[1]:
 		return "panel|Стоп → резерв → автомат → сеть"
 	if not g.motors:
+		if s.flood.depth(0) >= StationPower.RESET:
+			return "panel|F2   Осушите зал ниже 4 см • Дренаж зала"
 		return "panel|F2   Включите приводы"
 	if p.valve_t.setting > 0:
 		return "valve_t|БАК • Колесо вниз до 0 %"
@@ -100,15 +125,16 @@ func _guide(s: StationSystems, shift: WorkShift) -> String:
 	return ""
 
 
-func refresh(shift: WorkShift, s: StationSystems, controls: Dictionary, bay: ServiceBay) -> String:
-	var hint := _guide(s, shift).split("|")
+func refresh(shift: WorkShift, s: StationSystems, controls: Dictionary, shop: Workshop) -> String:
+	var bay := shop.bay
+	var hint := _guide(s, shift, shop).split("|")
 	marker.visible = hint.size() == 2
 	if marker.visible:
 		var key := hint[0]
 		var at: Vector3
 		if key == "panel" or key == "section":
 			at = bay.targets["fuse" if key == "panel" else key].get_parent().global_position
-			at.y = 2.45
+			at.y = 2.18 if key == "section" else 2.45
 			at.z -= 0.8
 		else:
 			at = controls[key].get_parent().global_position

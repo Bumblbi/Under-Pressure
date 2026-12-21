@@ -115,6 +115,15 @@ try {
     & $Godot --headless --path . --log-file "$run/balance.log" --script res://tests/shift_balance.gd
     Assert-Log 'balance' 'BALANCE failed=0'
     if ($LASTEXITCODE -ne 0) { throw 'Balance failed' }
+    & $Godot --headless --path . --log-file "$run/grades.log" --fixed-fps 60 --quit-after 20000 --script res://tests/grades.gd
+    Assert-Log 'grades' 'GRADES checks=\d+ failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'grades failed' }
+    & $Godot --headless --path . --log-file "$run/spares.log" --fixed-fps 60 --quit-after 20000 --script res://tests/spares.gd
+    Assert-Log 'spares' 'SPARES checks=\d+ failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'spares failed' }
+    & $Godot --headless --path . --log-file "$run/recovery.log" --fixed-fps 60 --quit-after 20000 --script res://tests/spares.gd -- --recover
+    Assert-Log 'recovery' 'SPARES checks=\d+ failed=0'
+    if ($LASTEXITCODE -ne 0) { throw 'Recovery failed' }
     Invoke-ShiftTest
     Invoke-LanTest 2
     Invoke-LanTest 4

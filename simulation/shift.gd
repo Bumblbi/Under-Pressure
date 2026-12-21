@@ -191,12 +191,36 @@ func fulfilment() -> float:
 	return float(completed)/maxi(1, orders)
 
 
+const ORDER_POINTS := 60
+const WATER_POINTS := 30
+const UPTIME_POINTS := 10
+
+
 func score() -> float:
-	return clampf(0.6*fulfilment() + 0.3*litres/maxf(1,requested) + 0.1*(1.0-downtime/duration),0,1)
+	return clampf((ORDER_POINTS/100.0)*fulfilment() + (WATER_POINTS/100.0)*litres/maxf(1,requested) + (UPTIME_POINTS/100.0)*(1.0-downtime/duration),0,1)
+
+
+func assessment(value: float) -> Dictionary:
+	var win: bool = value >= rules.win
+	var passed: bool = value >= rules.pass
+	var label := "ПОБЕДА" if win else ("ЧАСТИЧНЫЙ УСПЕХ" if passed else "ПОРАЖЕНИЕ")
+	var tenths := roundi(value * 1000)
+	# Compare the raw fraction first, even when scaling rounds up to the threshold.
+	if not win:
+		tenths = mini(tenths, ceili(1000 * (rules.win if passed else rules.pass)) - 1)
+	return {"verdict": label, "points": ("%d,%d" % [tenths/10, tenths%10])}
 
 
 func verdict() -> String:
-	return "ПОБЕДА" if score() >= rules.win else ("ЧАСТИЧНЫЙ УСПЕХ" if score() >= rules.pass else "ПОРАЖЕНИЕ")
+	return assessment(score()).verdict
+
+
+func briefing() -> String:
+	return ("Снабжайте оба района  •  Заявка за %d с — от %d %% объёма каждому\n" +
+		"Баллы за заявки %d  ·  объём воды %d  ·  работу без простоя %d\n" +
+		"Победа от %d  ·  частичный успех от %d  ·  ниже %d — поражение") % [
+		rules.ticket_seconds, roundi(rules.quota*100), ORDER_POINTS, WATER_POINTS, UPTIME_POINTS,
+		roundi(rules.win*100), roundi(rules.pass*100), roundi(rules.pass*100)]
 
 
 func snapshot() -> Array:
