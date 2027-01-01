@@ -10,3 +10,7 @@
 *.glb binary
 *.blend binary
 *.py text eol=lf
+*.res binary
+*.exr binary
+*.gdshader text eol=lf
+*.import text eol=lf
